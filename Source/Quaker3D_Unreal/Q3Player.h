@@ -93,7 +93,7 @@ private:
 	UPROPERTY() USceneComponent* Body = nullptr;
 	UPROPERTY() USceneComponent* BodyLegL = nullptr;
 	UPROPERTY() USceneComponent* BodyLegR = nullptr;
-	float WalkT = 0.f, AimK = .5f, LastAimSent = -1.f;
+	float WalkT = 0.f, AimK = .5f, LastAimSent = -1.f, StepD = 0.f;
 	void UpdateView();
 	void BuildBody();
 	void ServerTick(float Dt);

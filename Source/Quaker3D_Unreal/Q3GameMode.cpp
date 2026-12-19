@@ -476,6 +476,7 @@ void AQ3GameMode::Tick(float Dt)
 {
 	Super::Tick(Dt);
 	Q3Sfx::Master = MasterVol; Q3Sfx::Effects = FxVol;
+	Q3Sfx::MusicTick(GetWorld(), (Menu == EQ3Menu::None && (GameKind == 1 || GameKind == 2)) ? 1 : 0);
 	LanTick();
 	AQ3Player* LocalP = Cast<AQ3Player>(UGameplayStatics::GetPlayerPawn(this, 0));
 	{ // test flags: -map=N sets the automap mode; -savetest saves at 3 s, walks away, loads at 5 s and logs the result

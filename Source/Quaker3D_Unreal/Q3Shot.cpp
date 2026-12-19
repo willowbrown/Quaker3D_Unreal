@@ -1,4 +1,5 @@
 #include "Q3Shot.h"
+#include "Q3Sfx.h"
 #include "Q3Common.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
@@ -221,6 +222,7 @@ namespace Q3Fx
 
 	void LocalImpact(UWorld* W, const FVector& At, const FLinearColor& C)
 	{
+		{ static double Last = 0.0; const double Now = FPlatformTime::Seconds(); if (Now - Last > .07) { Last = Now; Q3Sfx::LocalPlay(W, Q3Sfx::Ricochet, At, .45f); } }
 		const bool bEnergy = C.B > C.R;
 		LocalSparks(W, At, FVector(0, 0, 1.f), bEnergy ? 9 : 6, bEnergy, C);
 		if (AQ3Bit* B = AQ3Bit::Make(W, At, 1, bEnergy ? BlueWhite : HotWhite, FVector::ZeroVector, FVector(bEnergy ? 22.f : 12.f), .1f, .07f, 0.f, 0.f, 0)) B->AddLight(C, 2500.f, 380.f);

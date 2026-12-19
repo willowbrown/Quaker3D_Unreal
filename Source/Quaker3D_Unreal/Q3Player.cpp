@@ -126,6 +126,9 @@ void AQ3Player::BuildBody()
 
 void AQ3Player::UpdateView()
 {
+	{
+		if (!bDead && GetCharacterMovement() && GetCharacterMovement()->IsMovingOnGround()) { StepD += GetVelocity().Size2D() * GetWorld()->GetDeltaSeconds(); if (StepD > (Stance == 0 ? 210.f : 280.f)) { StepD = 0.f; if (Stance != 2) { if (IsLocallyControlled()) Q3Sfx::Play2D(GetWorld(), Q3Sfx::Footstep, Stance == 1 ? .2f : .4f); else Q3Sfx::LocalPlay(GetWorld(), Q3Sfx::Footstep, GetActorLocation(), .5f); } } }
+	}
 	const bool bLocal = IsLocallyControlled();
 	if (!bViewInit || bLocal != bViewLocal)
 	{
