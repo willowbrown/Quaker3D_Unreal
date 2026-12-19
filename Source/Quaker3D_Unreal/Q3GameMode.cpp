@@ -15,6 +15,7 @@
 #include "Misc/DateTime.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
+#include "Engine/PostProcessVolume.h"
 #include "GameFramework/PlayerStart.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
@@ -298,6 +299,15 @@ void AQ3GameMode::BuildLocal()
 			FlagHome[T] = Q3::CellCentre(Lvl.FlagCell[T].X, Lvl.FlagCell[T].Y, 0.f);
 			TeamSpawns[T].Reset(); for (const FIntPoint& P : Lvl.Spawn[T]) TeamSpawns[T].Add(Q3::CellCentre(P.X, P.Y, 100.f));
 		}
+	}
+	if (GameKind != 2 && GetWorld()) if (APostProcessVolume* PP = GetWorld()->SpawnActor<APostProcessVolume>(FVector::ZeroVector, FRotator::ZeroRotator, SP))     // gloom: a fixed, dim exposure so the dark stays dark and only the torches glow
+	{
+		float Bias = 2.f; FParse::Value(FCommandLine::Get(), TEXT("dbias="), Bias);
+		PP->bUnbound = true; FPostProcessSettings& S = PP->Settings;
+		S.bOverride_AutoExposureMinBrightness = S.bOverride_AutoExposureMaxBrightness = true; S.AutoExposureMinBrightness = S.AutoExposureMaxBrightness = 1.f;
+		S.bOverride_AutoExposureBias = true; S.AutoExposureBias = Bias;
+		S.bOverride_VignetteIntensity = true; S.VignetteIntensity = .9f;
+		SkyActors.Add(PP);
 	}
 	OpenCells.Reset();
 	for (int32 Y = 0; Y < Lvl.Size; Y++) for (int32 X = 0; X < Lvl.Size; X++)

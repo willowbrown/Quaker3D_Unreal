@@ -1,4 +1,5 @@
 #include "Q3Pickup.h"
+#include "Q3GunModel.h"
 #include "Q3Common.h"
 #include "Q3Player.h"
 #include "Q3Team.h"
@@ -31,9 +32,13 @@ void AQ3Pickup::Init(TCHAR C)
 	else if (C == 'A') Col = FLinearColor(.9f, .75f, .1f);
 	else if (C >= 'a' && C <= 'f') { Col = Q3Armors::Get(C - 'a').Color; S = .5f; }
 	else if (C >= '1' && C <= '9') { Col = Q3Weapons::Get(C - '0').Color; S = .5f; }
-	Mesh->SetStaticMesh(Q3::CubeMesh());
-	Mesh->SetMaterial(0, Q3::Mat(this, Col));
-	Mesh->SetWorldScale3D(FVector(S, S, S));
+	if (C >= '1' && C <= '9') { Q3Gun::Build(this, Mesh, C - '0'); Mesh->SetWorldScale3D(FVector(1.1f)); }      // a real-looking gun, spinning over the floor
+	else
+	{
+		Mesh->SetStaticMesh(Q3::CubeMesh());
+		Mesh->SetMaterial(0, Q3::Mat(this, Col));
+		Mesh->SetWorldScale3D(FVector(S, S, S));
+	}
 	Spin = FMath::FRand() * 6.f; BaseZ = GetActorLocation().Z;
 }
 

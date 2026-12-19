@@ -1,4 +1,5 @@
 ﻿#include "Q3Player.h"
+#include "Q3GunModel.h"
 #include "Q3Common.h"
 #include "Q3Enemy.h"
 #include "Q3Rocket.h"
@@ -52,11 +53,13 @@ AQ3Player::AQ3Player()
 	Torch->SetAttenuationRadius(900.f);
 	Torch->SetCastShadows(false);
 	Torch->SetLightColor(FLinearColor(1.f, .85f, .65f));
+	GunLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("GunLight"));
+	GunLight->SetupAttachment(Cam); GunLight->SetRelativeLocation(FVector(10.f, -10.f, 18.f));
+	GunLight->SetIntensity(420.f); GunLight->SetAttenuationRadius(220.f); GunLight->SetCastShadows(false); GunLight->SetLightColor(FLinearColor(1.f, .92f, .8f));
+	GunLight->LightingChannels.bChannel0 = false; GunLight->LightingChannels.bChannel1 = true;
 
-	Gun = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Gun"));
+	Gun = CreateDefaultSubobject<USceneComponent>(TEXT("Gun"));
 	Gun->SetupAttachment(Cam);
-	Gun->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	Gun->SetCastShadow(false);
 
 	bUseControllerRotationYaw = true;
 	UCharacterMovementComponent* M = GetCharacterMovement();
@@ -79,14 +82,9 @@ void AQ3Player::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetim
 void AQ3Player::BeginPlay()
 {
 	Super::BeginPlay();
-	Gun->SetStaticMesh(Q3::CubeMesh());
-	Gun->SetRelativeLocation(FVector(52.f, 24.f, -22.f));
-	Gun->SetRelativeScale3D(FVector(.45f, .06f, .07f));
-	GunMat = Q3::Mat(this, Q3Weapons::Get(0).Color * .2f);
-	Gun->SetMaterial(0, GunMat);
 }
 
-void AQ3Player::OnRep_Cur() { if (GunMat) GunMat->SetVectorParameterValue(TEXT("Color"), Q3Weapons::Get(Cur).Color * .2f); }
+void AQ3Player::OnRep_Cur() {}
 void AQ3Player::OnRep_Dead() { if (!bDead && Body) Body->SetRelativeRotation(FRotator::ZeroRotator); }
 
 void AQ3Player::ResetForNewGame()
@@ -141,9 +139,11 @@ void AQ3Player::UpdateView()
 	if (!bViewInit || bLocal != bViewLocal)
 	{
 		bViewInit = true; bViewLocal = bLocal;
-		Gun->SetVisibility(bLocal); Torch->SetVisibility(bLocal);
+		Gun->SetVisibility(bLocal); Torch->SetVisibility(bLocal); GunLight->SetVisibility(bLocal);
 		Cam->SetActive(bLocal);
 	}
+	if (bLocal && GunModels.Num() == 0) { for (int32 w = 0; w < Q3Weapons::Count; w++) { USceneComponent* M = Q3Gun::Build(this, Gun, w, true); M->SetVisibility(false, true); GunModels.Add(M); } GunShown = -1; }
+	if (bLocal && GunShown != Cur) { if (GunModels.IsValidIndex(GunShown)) GunModels[GunShown]->SetVisibility(false, true); GunShown = Cur; if (GunModels.IsValidIndex(Cur)) GunModels[Cur]->SetVisibility(true, true); }
 	if (bLocal) { if (Body) Body->SetVisibility(false, true); return; }
 	AQ3GameMode* GM = AQ3GameMode::Get(GetWorld());
 	const int32 Pid = GetPlayerState() ? GetPlayerState()->GetPlayerId() : 0;
@@ -281,7 +281,7 @@ void AQ3Player::Tick(float Dt)
 
 	// view model: kick back when firing
 	const float Kick = Cool > 0.f ? FMath::Min(1.f, Cool / FMath::Max(.05f, Q3Weapons::Get(Cur).Rate)) : 0.f;
-	Gun->SetRelativeLocation(FVector(52.f - 7.f * Kick, 26.f, -26.f + 1.5f * FMath::Sin(GetWorld()->GetTimeSeconds() * 8.f) * FMath::Min(1.f, GetVelocity().Size2D() / 700.f)));
+	Gun->SetRelativeScale3D(FVector(.72f)); Gun->SetRelativeLocation(FVector(48.f - 6.f * Kick, 21.f, -21.f + 1.5f * FMath::Sin(GetWorld()->GetTimeSeconds() * 8.f) * FMath::Min(1.f, GetVelocity().Size2D() / 700.f)));
 	Q3Fx::ShakeMag = FMath::FInterpConstantTo(Q3Fx::ShakeMag, 0.f, Dt, 28.f); Cam->SetRelativeLocation(FVector(0.f, 0.f, StEye[Stance] - StHH[Stance]) + FMath::VRand() * Q3Fx::ShakeMag);
 	Torch->SetIntensity(FlashT > 0.f ? 4000.f : 500.f);
 }

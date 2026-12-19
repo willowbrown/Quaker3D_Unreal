@@ -22,7 +22,10 @@ public:
 
 	UPROPERTY() UCameraComponent* Cam;
 	UPROPERTY() UPointLightComponent* Torch;
-	UPROPERTY() UStaticMeshComponent* Gun;
+	UPROPERTY() UPointLightComponent* GunLight;
+	UPROPERTY() USceneComponent* Gun;
+	UPROPERTY() TArray<USceneComponent*> GunModels;
+	int32 GunShown = -1;
 	UPROPERTY() UMaterialInstanceDynamic* GunMat;
 
 	// ---- state everybody sees

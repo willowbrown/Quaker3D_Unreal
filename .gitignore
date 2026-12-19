@@ -6,3 +6,4 @@ DerivedDataCache/
 *.sln
 *.suo
 *.VC.db
+Build/
