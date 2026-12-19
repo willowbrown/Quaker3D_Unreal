@@ -121,6 +121,82 @@ void AQ3LevelActor::Build(const FQ3Level& L)
 			}
 		}
 	for (const FQ3Link& Lk : L.Links) BuildLink(Lk);
+	// ---- surface detail: mortar courses and brick tones, cracks, moss, stains, plinth and cornice on the walls; flagstones on the floors; beams on the ceilings
+	{
+		enum { MORTAR, BRICK_D, BRICK_L, MOSS, CRACK, PLINTH, CORNICE, STAIN, JOINT, FLAG_D, FLAG_L, BEAM, CEIL_D, DET_N };
+		auto Tint = [](const FLinearColor& C, float F) { return FLinearColor(C.R * F, C.G * F, C.B * F, 1.f); };
+		const FLinearColor Wc = Col[0], Fc = Col[1], Cc = Col[2];
+		const FLinearColor DetCol[DET_N] = { Tint(Wc, .32f), Tint(Wc, .62f), Tint(Wc, 1.35f), FLinearColor(.05f, .1f, .025f), Tint(Wc, .16f), Tint(Wc, 1.2f), Tint(Wc, .75f), Tint(Wc, .5f),
+			Tint(Fc, .3f), Tint(Fc, .7f), Tint(Fc, 1.35f), FLinearColor(.07f, .04f, .02f), Tint(Cc, .6f) };
+		UInstancedStaticMeshComponent* DI[DET_N]; TArray<FTransform> DT[DET_N];
+		for (int32 i = 0; i < DET_N; i++)
+		{
+			DI[i] = NewObject<UInstancedStaticMeshComponent>(this);
+			DI[i]->SetStaticMesh(Q3::CubeMesh()); DI[i]->SetMaterial(0, Q3::Shared(DetCol[i]));
+			DI[i]->SetCollisionEnabled(ECollisionEnabled::NoCollision); DI[i]->SetCastShadow(false);
+			DI[i]->SetupAttachment(RootComponent); DI[i]->RegisterComponent();
+		}
+		FRandomStream R(L.Level * 7919 + 13);
+		auto Box = [&](int32 K_, const FVector& At, const FVector& Size, const FRotator& Rot = FRotator::ZeroRotator) { DT[K_].Add(FTransform(Rot, At, Size / 100.f)); };
+		const float H = Q3::WallH;
+		auto Face = [&](int32 X, int32 Y, float Z0, int32 dx, int32 dy)                       // one wall face, looking toward (dx,dy)
+		{
+			const FVector C = Q3::CellCentre(X, Y), N(dx, dy, 0.f);
+			const bool bX = dx != 0;
+			auto At = [&](float U, float Z, float Th) { return FVector(C.X, C.Y, 0.f) + N * (200.f + Th * .5f) + (bX ? FVector(0, U, Z) : FVector(U, 0, Z)); };
+			auto Sz = [&](float Len, float Th, float Ht) { return bX ? FVector(Th, Len, Ht) : FVector(Len, Th, Ht); };
+			for (int32 r = 0; r < 15; r++)
+			{
+				const float Zb = Z0 + r * 30.f;
+				Box(MORTAR, At(0, Zb + 1.5f, 1.4f), Sz(400.f, 1.4f, 2.6f));
+				const float Off = (r % 2) * 30.f;
+				for (float U = -170.f + Off; U < 200.f; U += 60.f)
+				{
+					Box(MORTAR, At(U - 30.f, Zb + 16.5f, 1.4f), Sz(2.6f, 1.4f, 28.f));
+					const float Pr = R.FRand();
+					if (Pr < .36f) Box(Pr < .16f ? BRICK_D : BRICK_L, At(U, Zb + 16.5f, 1.f), Sz(54.f, 1.f, 25.f));
+				}
+			}
+			Box(PLINTH, At(0, Z0 + 14.f, 8.f), Sz(400.f, 8.f, 28.f));
+			Box(CORNICE, At(0, Z0 + H - 9.f, 6.f), Sz(400.f, 6.f, 18.f));
+			for (int32 i = 0; i < 5; i++) Box(MOSS, At(R.FRandRange(-160.f, 160.f), Z0 + R.FRandRange(32.f, 90.f), 1.8f), Sz(R.FRandRange(26.f, 80.f), 1.8f, R.FRandRange(10.f, 38.f)));
+			for (int32 i = 0; i < 3; i++) { const float Len = R.FRandRange(70.f, 190.f); Box(STAIN, At(R.FRandRange(-170.f, 170.f), Z0 + H - 18.f - Len * .5f, 1.2f), Sz(R.FRandRange(7.f, 16.f), 1.2f, Len)); }
+			for (int32 c = 0; c < 2; c++)
+			{
+				float U = R.FRandRange(-150.f, 150.f), Z = Z0 + R.FRandRange(110.f, 360.f), A = R.FRandRange(60.f, 120.f);
+				for (int32 s = 0; s < 5; s++)
+				{
+					const float Len = R.FRandRange(22.f, 46.f), Rad = FMath::DegreesToRadians(A);
+					const FVector Mid = At(U + FMath::Cos(Rad) * Len * .5f, Z + FMath::Sin(Rad) * Len * .5f, 1.6f);
+					Box(CRACK, Mid, Sz(Len, 1.6f, 1.4f), bX ? FRotator(0, 0, A) : FRotator(A, 0, 0));
+					U += FMath::Cos(Rad) * Len; Z += FMath::Sin(Rad) * Len; A += R.FRandRange(-35.f, 35.f);
+				}
+			}
+		};
+		auto FloorAndCeiling = [&](int32 X, int32 Y, float Z0)
+		{
+			const FVector C = Q3::CellCentre(X, Y);
+			for (int32 k = -1; k <= 1; k++) { Box(JOINT, FVector(C.X, C.Y + k * 100.f, Z0 + .35f), FVector(400.f, 1.8f, .7f)); Box(JOINT, FVector(C.X + k * 100.f, C.Y, Z0 + .35f), FVector(1.8f, 400.f, .7f)); }
+			for (int32 i = 0; i < 4; i++) for (int32 j = 0; j < 4; j++)
+			{
+				const float Pr = R.FRand();
+				if (Pr < .5f) Box(Pr < .22f ? FLAG_D : FLAG_L, FVector(C.X - 150.f + i * 100.f, C.Y - 150.f + j * 100.f, Z0 + .3f), FVector(95.f, 95.f, .5f));
+			}
+			Box(BEAM, FVector(C.X, C.Y, Z0 + H - 12.f), FVector(400.f, 28.f, 24.f));
+			for (int32 i = 0; i < 4; i++) if (R.FRand() < .6f) Box(CEIL_D, FVector(C.X - 150.f + i * 100.f, C.Y + 100.f * (R.FRand() < .5f ? -1 : 1), Z0 + H - .3f), FVector(95.f, 95.f, .5f));
+		};
+		static const int32 DX4[4] = { 1, -1, 0, 0 }, DY4[4] = { 0, 0, 1, -1 };
+		for (int32 Y = 0; Y < L.Size; Y++)
+			for (int32 X = 0; X < L.Size; X++)
+			{
+				if (L.Walkable(X, Y) && !L.Solid(X, Y)) FloorAndCeiling(X, Y, 0.f);
+				else if (L.Solid(X, Y)) for (int32 k = 0; k < 4; k++) if (L.Walkable(X + DX4[k], Y + DY4[k]) && !L.Solid(X + DX4[k], Y + DY4[k])) Face(X, Y, 0.f, DX4[k], DY4[k]);
+				if (!L.bStairs) continue;
+				if (L.UWalkable(X, Y)) FloorAndCeiling(X, Y, Q3::UpZ);
+				else if (L.UAt(X, Y) == TEXT('#')) for (int32 k = 0; k < 4; k++) if (L.UWalkable(X + DX4[k], Y + DY4[k])) Face(X, Y, Q3::UpZ, DX4[k], DY4[k]);
+			}
+		for (int32 i = 0; i < DET_N; i++) DI[i]->AddInstances(DT[i], false);
+	}
 	// braziers: a few floor cells, hugging a wall
 	for (int32 Y = 1; Y < L.Size - 1; Y++) for (int32 X = 1; X < L.Size - 1; X++)
 	{
