@@ -222,6 +222,33 @@ void AQ3Enemy::BuildHound(const FLinearColor& Skin)
 	Tail = Pivot(this, Model, 0, .05f, -.8f);
 	Cone(this, Tail, 0, 0, 0, -100, 0, 0, .1f, .8f, Dark);
 	for (int32 i = 0; i < 5; i++) Cone(this, Model, 0, .24f, .6f - i * .28f, -12, 0, 0, .06f, .28f, Dark);
+	const FLinearColor Black(.015f, .015f, .02f), Blood(.3f, .02f, .02f), Gum(.45f, .08f, .1f), Claw(.12f, .1f, .08f), Vein(.3f, .05f, .07f), Scar(.5f, .3f, .28f);
+	for (int32 s = -1; s <= 1; s += 2)
+	{
+		Prim(this, Model, 1, s * .13f, .1f, .96f, .17f, .14f, .1f, Black);                                  // eye sockets
+		Prim(this, Model, 0, s * .13f, .2f, .97f, .2f, .04f, .1f, Dark, -14.f, 0, s * 14.f);                // angry brow ridge
+		Prim(this, Model, 1, s * .06f, .02f, 1.33f, .04f, .04f, .03f, Black);                                // nostrils
+		Prim(this, Model, 1, s * .24f, .1f, 1.1f, .08f, .1f, .12f, Light);                                  // cheek muscle
+		Prim(this, Model, 1, s * .36f, -.03f, .5f, .3f, .55f, .55f, Skin);                                  // shoulder muscle
+		Prim(this, Model, 1, s * .3f, -.05f, -.5f, .36f, .56f, .62f, Skin);                                 // haunch
+		for (int32 r = 0; r < 5; r++) Prim(this, Model, 2, s * .33f, -.02f, .35f - r * .17f, .03f, .3f, .03f, Bone, 0, 0, s * 78.f);   // ribs under thin hide
+		for (int32 r = 0; r < 4; r++) Prim(this, Model, 2, s * .22f, .02f, .24f - r * .16f, .012f, .1f, .012f, Vein, 0, 0, s * 40.f);  // veins
+	}
+	for (int32 i = 0; i < 8; i++) Cone(this, Model, 0, .27f - i * .008f, .62f - i * .21f, -8, 0, 0, .035f, .14f, Bone);   // spine ridge
+	Prim(this, Model, 0, .12f, .06f, .2f, .02f, .24f, .02f, Scar, 0, 0, 20.f); Prim(this, Model, 0, -.15f, .02f, -.3f, .02f, .3f, .02f, Scar, 0, 0, -15.f);   // old scars
+	Prim(this, Model, 0, -.1f, -.03f, .1f, .2f, .12f, .02f, Blood);                                         // open wound
+	Prim(this, Model, 0, .05f, -.12f, 1.28f, .22f, .02f, .12f, Gum);                                        // lips
+	Prim(this, Jaw, 0, 0, .05f, .2f, .2f, .03f, .3f, Gum);                                                    // lower gum
+	Prim(this, Jaw, 0, 0, .03f, .12f, .12f, .03f, .16f, Gum, 0, 0, 0);                                       // tongue
+	for (int32 i = -2; i <= 2; i++) Cone(this, Jaw, i * .04f, .0f, .3f, 0, 0, 0, .012f, .05f, Bone);           // small teeth
+	Prim(this, Jaw, 2, .06f, -.12f, .36f, .012f, .15f, .012f, FLinearColor(.75f, .8f, .8f));                 // drool
+	for (USceneComponent* Lg : Legs4)
+	{
+		Prim(this, Lg, 1, 0, -.18f, .02f, .24f, .3f, .24f, Skin);                                            // thigh
+		Prim(this, Lg, 1, 0, -.52f, -.02f, .15f, .2f, .15f, Dark);                                          // hock
+		for (int32 i = -1; i <= 1; i++) { Prim(this, Lg, 0, i * .07f, -.72f, .2f, .05f, .05f, .14f, Dark); Cone(this, Lg, i * .07f, -.72f, .3f, 90, 0, 0, .022f, .1f, Claw); }   // toes and claws
+	}
+	for (int32 i = 0; i < 4; i++) Cone(this, Tail, 0, .05f, -.2f - i * .15f, -105, 0, 0, .03f, .1f, Bone);   // tail barbs
 }
 
 void AQ3Enemy::BuildFloater(const FLinearColor& Skin)
@@ -238,6 +265,19 @@ void AQ3Enemy::BuildFloater(const FLinearColor& Skin)
 	Cone(this, Model, -.3f, .65f, .1f, 0, 0, 20, .1f, .5f, Bone); Cone(this, Model, .3f, .65f, .1f, 0, 0, -20, .1f, .5f, Bone);
 	for (int32 i = 1; i < 7; i++) { const float A = (i * 45.f + 22.f) * PI / 180.f; Cone(this, Model, FMath::Sin(A) * .72f, .05f, FMath::Cos(A) * .72f, 90, i * 45.f + 22.f, 0, .09f, .38f, Dark); }
 	for (int32 i = 0; i < 4; i++) { const float A = i * PI / 2 + .4f; Prim(this, Model, 3, FMath::Cos(A) * .3f, -.85f, FMath::Sin(A) * .3f, .12f, .3f, .12f, Dark); }
+	const FLinearColor Vein(.55f, .04f, .06f), Blood(.35f, .02f, .03f), Gum(.5f, .07f, .1f), Lid(.45f, .2f, .35f), Black(.01f, .01f, .015f), Slime(.6f, .75f, .55f);
+	Prim(this, Model, 1, .1f, .795f, .965f, .07f, .1f, .03f, FLinearColor(1.f, 1.f, 1.f));                       // glint on the pupil
+	for (int32 i = 0; i < 9; i++) { const float A = i * 0.698f; Prim(this, Model, 2, FMath::Cos(A) * .28f, -.02f + FMath::Sin(A) * .22f, .1f, .018f, .45f, .018f, Vein, 90, 0, 0); }   // veins on the body
+	for (int32 i = 0; i < 10; i++) { const float A = i * 0.628f; Prim(this, Model, 1, FMath::Sin(A) * .72f, -.1f + FMath::Cos(A * 2.f) * .3f, FMath::Cos(A) * .7f, .12f, .12f, .12f, Dark); }   // warts
+	for (int32 i = -2; i <= 2; i++) Prim(this, Model, 1, i * .17f, -.4f, .56f, .08f, .08f, .06f, Gum);          // gums behind the teeth
+	Prim(this, Jaw, 0, 0, .0f, .25f, .8f, .06f, .5f, Gum);                                                       // tongue
+	for (int32 i = -3; i <= 3; i++) Prim(this, Jaw, 2, i * .12f, -.04f, .3f, .012f, .14f, .012f, Slime);       // drool strings
+	for (int32 t = 0; t < 4; t++)                                                                                // tentacles with suckers and tips
+	{
+		const float A = t * PI / 2 + .4f, X = FMath::Cos(A) * .3f, Z = FMath::Sin(A) * .3f;
+		for (int32 k = 0; k < 4; k++) Prim(this, Model, 1, X * (1.f + k * .12f), -1.05f - k * .25f, Z * (1.f + k * .12f), .1f - k * .016f, .1f - k * .016f, .1f - k * .016f, k % 2 ? Dark : Lid);
+		for (int32 k = 0; k < 3; k++) Prim(this, Model, 1, X * 1.1f + .07f, -.9f - k * .22f, Z * 1.1f, .04f, .04f, .04f, Gum);
+	}
 }
 
 void AQ3Enemy::Build(const FLinearColor& Skin)
