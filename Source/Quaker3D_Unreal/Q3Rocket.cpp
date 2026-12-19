@@ -1,0 +1,94 @@
+#include "Q3Rocket.h"
+#include "Q3Common.h"
+#include "Q3Player.h"
+#include "Q3Enemy.h"
+#include "Q3Team.h"
+#include "Q3Sfx.h"
+#include "Q3Fx.h"
+#include "EngineUtils.h"
+#include "GameFramework/Pawn.h"
+#include "Components/StaticMeshComponent.h"
+#include "Components/PointLightComponent.h"
+#include "Kismet/GameplayStatics.h"
+#include "Engine/World.h"
+
+AQ3Rocket::AQ3Rocket()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	Mesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Mesh"));
+	RootComponent = Mesh;
+	Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Mesh->SetCastShadow(false);
+	bReplicates = true; SetReplicateMovement(true); SetNetUpdateFrequency(60.f);
+}
+
+void AQ3Rocket::Tick(float Dt)
+{
+	Super::Tick(Dt);
+	if (!Mesh->GetStaticMesh())
+	{
+		Mesh->SetStaticMesh(Q3::SphereMesh());
+		Mesh->SetMaterial(0, Q3::Mat(this, FLinearColor(1.f, .55f, .1f)));
+		Mesh->SetWorldScale3D(FVector(.22f));
+	}
+	if (!HasAuthority()) return;
+	Life -= Dt;
+	const FVector A = GetActorLocation(), B = A + Vel * Dt;
+	FCollisionQueryParams P(SCENE_QUERY_STAT(Q3Rocket), true, this);
+	if (Shooter.IsValid()) P.AddIgnoredActor(Shooter.Get());
+	FHitResult H; bool bHit = GetWorld()->LineTraceSingleByChannel(H, A, B, ECC_Visibility, P);
+	FVector Hit = bHit ? H.ImpactPoint + H.ImpactNormal * 12.f : B; AActor* Direct = bHit ? H.GetActor() : nullptr;
+	auto Near = [&](AActor* V)                                                                  // people are hit by distance: the player's capsule is not traced
+	{
+		if (!V || V == Shooter.Get() || !Q3Combat::CanHurt(Shooter.Get(), V)) return;
+		const FVector C = V->GetActorLocation(), AB = B - A; const float T = FMath::Clamp(FVector::DotProduct(C - A, AB) / FMath::Max(1.f, AB.SizeSquared()), 0.f, 1.f);
+		if (FVector::Dist(C, A + AB * T) < 75.f) { bHit = true; Hit = A + AB * T; Direct = V; }
+	};
+	for (TActorIterator<AQ3Bot> It(GetWorld()); It; ++It) if (!It->bDead) Near(*It);
+	for (TActorIterator<AQ3Player> It(GetWorld()); It; ++It) if (!It->bDead) Near(*It);
+	if (bHit || Life <= 0.f)
+	{
+		const FVector At = Hit;
+		if (Shooter.IsValid())
+		{
+			const FQ3Weapon& W = Q3Weapons::Get(Weapon);
+			AController* Ctl = Cast<APawn>(Shooter.Get()) ? Cast<APawn>(Shooter.Get())->GetController() : nullptr;
+			if (Direct && (Cast<AQ3Enemy>(Direct) || Cast<AQ3Bot>(Direct) || Cast<AQ3Player>(Direct)) && Q3Combat::CanHurt(Shooter.Get(), Direct) && Direct != Shooter.Get())
+				UGameplayStatics::ApplyDamage(Direct, (float)FMath::RandRange(W.DmgMin, W.DmgMax) * DmgMul, Ctl, Shooter.Get(), nullptr);
+			if (AQ3Player* Sp = Cast<AQ3Player>(Shooter.Get())) Sp->Explode(At, Weapon, Direct);
+			else { Q3Sfx::Play(GetWorld(), Q3Sfx::Explosion, At, 1.f); Q3Fx::Blast(GetWorld(), At, W.Splash * 100.f * RadMul * .6f, W.Color, .45f); Q3Combat::Splash(GetWorld(), At, Weapon, Shooter.Get(), Direct, RadMul, DmgMul); Q3Fx::Shake(GetWorld(), At, 10.f); }
+		}
+		Destroy();
+		return;
+	}
+	SetActorLocation(B);
+}
+
+AQ3Blast::AQ3Blast()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	Mesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Mesh"));
+	RootComponent = Mesh;
+	Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Mesh->SetCastShadow(false);
+}
+
+void AQ3Blast::Init(float Radius, const FLinearColor& C, float Time)
+{
+	R = Radius; Total = Time;
+	Mesh->SetStaticMesh(Q3::SphereMesh());
+	Mesh->SetMaterial(0, Q3::Mat(this, C * 2.5f));
+	Mesh->SetWorldScale3D(FVector(R / 100.f * .3f));
+	UPointLightComponent* L = NewObject<UPointLightComponent>(this);
+	L->SetupAttachment(RootComponent); L->RegisterComponent();
+	L->SetIntensity(Radius * 150.f); L->SetAttenuationRadius(Radius * 5.f + 200.f); L->SetLightColor(C); L->SetCastShadows(false);
+}
+
+void AQ3Blast::Tick(float Dt)
+{
+	Super::Tick(Dt);
+	T += Dt;
+	const float K = FMath::Clamp(T / FMath::Max(.01f, Total), 0.f, 1.f);
+	Mesh->SetWorldScale3D(FVector(R / 100.f * (.3f + .7f * K) * (1.f - K * .5f)));
+	if (T >= Total) Destroy();
+}

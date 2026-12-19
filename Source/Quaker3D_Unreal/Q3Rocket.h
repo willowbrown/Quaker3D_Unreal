@@ -1,0 +1,32 @@
+#pragma once
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "Q3Rocket.generated.h"
+
+
+UCLASS()
+class AQ3Rocket : public AActor
+{
+	GENERATED_BODY()
+public:
+	AQ3Rocket();
+	virtual void Tick(float Dt) override;
+	TWeakObjectPtr<AActor> Shooter; FVector Vel; int32 Weapon = 3; float RadMul = 1.f, DmgMul = 1.f;
+private:
+	UPROPERTY() UStaticMeshComponent* Mesh;
+	float Life = 6.f;
+};
+
+// A short-lived glowing sphere: explosions and muzzle flashes.
+UCLASS()
+class AQ3Blast : public AActor
+{
+	GENERATED_BODY()
+public:
+	AQ3Blast();
+	virtual void Tick(float Dt) override;
+	void Init(float Radius, const FLinearColor& C, float Time);
+private:
+	UPROPERTY() UStaticMeshComponent* Mesh;
+	float T = 0.f, Total = .4f, R = 100.f;
+};

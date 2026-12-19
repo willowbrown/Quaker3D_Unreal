@@ -1,0 +1,86 @@
+#include "Q3Fx.h"
+#include "Kismet/GameplayStatics.h"
+#include "Q3Common.h"
+#include "Engine/World.h"
+#include "Q3GameMode.h"
+#include "Q3Rocket.h"
+#include "DrawDebugHelpers.h"
+
+float Q3Fx::ShakeMag = 0.f;
+static TArray<TWeakObjectPtr<AQ3Gib>> GStains;
+
+AQ3Gib::AQ3Gib()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	Mesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Mesh"));
+	RootComponent = Mesh;
+	Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Mesh->SetCastShadow(false);
+}
+
+void AQ3Gib::Init(const FVector& V, float InSize, const FLinearColor& C, bool bInBlood)
+{
+	Vel = V; Size = InSize; bBlood = bInBlood;
+	Axis = FMath::VRand(); Spin = FMath::FRandRange(200.f, 700.f);
+	Mesh->SetStaticMesh(Q3::CubeMesh());
+	Mesh->SetMaterial(0, Q3::Shared(C));
+	Mesh->SetWorldScale3D(FVector(Size / 100.f));
+	SetLifeSpan(bBlood ? 2.5f : 30.f);
+}
+
+void AQ3Gib::Tick(float Dt)
+{
+	Super::Tick(Dt);
+	if (bLanded) return;
+	Vel.Z -= 1900.f * Dt;
+	const FVector A = GetActorLocation(), B = A + Vel * Dt;
+	FHitResult H; FCollisionQueryParams P(SCENE_QUERY_STAT(Q3Gib), false, this);
+	if (GetWorld()->LineTraceSingleByChannel(H, A, B, ECC_WorldStatic, P))
+	{
+		bLanded = true; SetActorTickEnabled(false);
+		SetActorLocation(H.ImpactPoint + H.ImpactNormal * (bBlood ? 1.f : Size * .3f));
+		if (bBlood) { SetActorRotation(FRotator::ZeroRotator); SetActorScale3D(FVector(Size / 100.f * FMath::FRandRange(2.f, 4.f), Size / 100.f * FMath::FRandRange(2.f, 4.f), .012f)); }
+		SetLifeSpan(bBlood ? 25.f : 25.f);
+		GStains.Add(this);
+		GStains.RemoveAll([](const TWeakObjectPtr<AQ3Gib>& G) { return !G.IsValid(); });
+		while (GStains.Num() > 180) { if (GStains[0].IsValid()) GStains[0]->Destroy(); GStains.RemoveAt(0); }
+		return;
+	}
+	SetActorLocation(B);
+	AddActorLocalRotation(FQuat(Axis, FMath::DegreesToRadians(Spin * Dt)));
+}
+
+namespace Q3Fx
+{
+	void LocalBlood(UWorld* W, const FVector& At, const FVector& Dir, int32 N, float Speed)
+	{
+		for (int32 i = 0; i < N; i++)
+			if (AQ3Gib* G = W->SpawnActor<AQ3Gib>(At + FMath::VRand() * 12.f, FRotator::ZeroRotator))
+				G->Init((Dir + FMath::VRand() * .8f).GetSafeNormal() * Speed * FMath::FRandRange(.4f, 1.f) + FVector(0, 0, Speed * .3f), FMath::FRandRange(5.f, 11.f), FLinearColor(.45f + FMath::FRand() * .2f, .02f, .02f), true);
+	}
+	void LocalGibs(UWorld* W, const FVector& At, const FLinearColor& C, float Mult)
+	{
+		LocalBlood(W, At, FVector::UpVector, FMath::RoundToInt(40 * Mult), 650.f * FMath::Sqrt(Mult));
+		for (int32 i = 0; i < FMath::RoundToInt(10 * Mult); i++)
+			if (AQ3Gib* G = W->SpawnActor<AQ3Gib>(At + FMath::VRand() * 40.f, FRotator::ZeroRotator))
+				G->Init(FVector(FMath::FRandRange(-400.f, 400.f), FMath::FRandRange(-400.f, 400.f), FMath::FRandRange(300.f, 800.f)), FMath::FRandRange(18.f, 36.f), i % 3 == 0 ? FLinearColor(.55f, .05f, .05f) : C, false);
+	}
+	void LocalShake(const FVector& At, const FVector& CamAt, float Mag)
+	{
+		ShakeMag = FMath::Max(ShakeMag, Mag * FMath::Clamp(1.2f - FVector::Dist(At, CamAt) / 4000.f, 0.f, 1.f));
+	}
+	void LocalBlast(UWorld* W, const FVector& At, float Radius, const FLinearColor& C, float Time)
+	{
+		if (AQ3Blast* B = W->SpawnActor<AQ3Blast>(At, FRotator::ZeroRotator)) B->Init(Radius, C, Time);
+	}
+	void LocalTracer(UWorld* W, const FVector& From, const FVector& To, const FLinearColor& C, bool bThick)
+	{
+		DrawDebugLine(W, From, To, C.ToFColor(true), false, bThick ? .35f : .05f, 0, bThick ? 4.f : 1.5f);
+	}
+	static AQ3GameMode* Net(UWorld* W) { AQ3GameMode* D = AQ3GameMode::Get(W); return (D && D->IsNetGame() && D->HasAuthority()) ? D : nullptr; }
+	void Blood(UWorld* W, const FVector& At, const FVector& Dir, int32 N, float Speed) { if (AQ3GameMode* D = Net(W)) D->McBlood(At, Dir, N, Speed); else LocalBlood(W, At, Dir, N, Speed); }
+	void Gibs(UWorld* W, const FVector& At, const FLinearColor& C, float Mult) { if (AQ3GameMode* D = Net(W)) D->McGibs(At, C, Mult); else LocalGibs(W, At, C, Mult); }
+	void Blast(UWorld* W, const FVector& At, float Radius, const FLinearColor& C, float Time) { if (AQ3GameMode* D = Net(W)) D->McBlast(At, Radius, C, Time); else LocalBlast(W, At, Radius, C, Time); }
+	void Tracer(UWorld* W, const FVector& From, const FVector& To, const FLinearColor& C, bool bThick) { if (AQ3GameMode* D = Net(W)) D->McTracer(From, To, C, bThick); else LocalTracer(W, From, To, C, bThick); }
+	void Shake(UWorld* W, const FVector& At, float Mag) { if (AQ3GameMode* D = Net(W)) D->McShake(At, Mag); else if (const APawn* P = UGameplayStatics::GetPlayerPawn(W, 0)) LocalShake(At, P->GetActorLocation(), Mag); }
+}

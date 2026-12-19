@@ -1,0 +1,328 @@
+#include "Q3Hud.h"
+#include "Q3Common.h"
+#include "Q3Level.h"
+#include "Q3Player.h"
+#include "Q3GameMode.h"
+#include "Q3Enemy.h"
+#include "Q3Team.h"
+#include "EngineUtils.h"
+#include "Engine/Canvas.h"
+#include "Engine/Engine.h"
+#include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
+#include "GameFramework/PlayerState.h"
+#include "InputCoreTypes.h"
+#include "HAL/PlatformTime.h"
+
+void AQ3Hud::CentredText(const FString& T, float Y, const FLinearColor& C, UFont* F, float Scale)
+{
+	float W = 0, H = 0; GetTextSize(T, W, H, F, Scale);
+	DrawText(T, C, (Canvas->SizeX - W) * .5f, Y, F, Scale);
+}
+
+bool AQ3Hud::Button(const FString& T, float X, float Y, float W, float H, bool bOn)
+{
+	const bool bHover = MX >= X && MX <= X + W && MY >= Y && MY <= Y + H;
+	DrawRect(bHover && bOn ? FLinearColor(.85f, .42f, .06f, .95f) : FLinearColor(.07f, .07f, .09f, .9f), X, Y, W, H);
+	const FLinearColor Edge(.95f, .75f, .25f, bOn ? .9f : .3f);
+	DrawRect(Edge, X, Y, W, 2.f); DrawRect(Edge, X, Y + H - 2.f, W, 2.f); DrawRect(Edge, X, Y, 2.f, H); DrawRect(Edge, X + W - 2.f, Y, 2.f, H);
+	float TW = 0, TH = 0; GetTextSize(T, TW, TH, Med, Sc);
+	DrawText(T, bOn ? FLinearColor(1, 1, 1) : FLinearColor(.45f, .45f, .45f), X + (W - TW) * .5f, Y + (H - TH) * .5f, Med, Sc);
+	return bHover && bClick && bOn;
+}
+
+void AQ3Hud::Slider(const FString& Label, float X, float Y, float TrackW, float& Val, float Mn, float Mx, const FString& Txt)
+{
+	DrawText(Label, FLinearColor(1, 1, 1), X, Y, Med, Sc);
+	const float TX = X + 300.f * Sc, TY = Y + 10.f * Sc;
+	DrawRect(FLinearColor(.2f, .2f, .22f, .95f), TX, TY, TrackW, 8.f * Sc);
+	if (bDown && MX >= TX - 10.f && MX <= TX + TrackW + 10.f && MY >= Y - 8.f * Sc && MY <= Y + 36.f * Sc)
+		Val = FMath::Lerp(Mn, Mx, FMath::Clamp((MX - TX) / TrackW, 0.f, 1.f));
+	const float K = (Val - Mn) / (Mx - Mn);
+	DrawRect(FLinearColor(.85f, .42f, .06f), TX, TY, TrackW * K, 8.f * Sc);
+	DrawRect(FLinearColor(1.f, .85f, .4f), TX + TrackW * K - 6.f * Sc, TY - 8.f * Sc, 12.f * Sc, 24.f * Sc);
+	DrawText(Txt, FLinearColor(1.f, .85f, .4f), TX + TrackW + 20.f * Sc, Y, Med, Sc);
+}
+
+void AQ3Hud::DrawMenu(AQ3GameMode* GM, APlayerController* PC)
+{
+	const float W = Canvas->SizeX, H = Canvas->SizeY;
+	DrawRect(FLinearColor(0.f, 0.f, 0.f, GM->Menu == EQ3Menu::Main ? .72f : .6f), 0, 0, W, H);
+	const float BW = 380.f * Sc, BH = 54.f * Sc, BX = (W - BW) * .5f;
+	const FString Diffs[3] = { TEXT("Easy"), TEXT("Normal"), TEXT("Hard") };
+	float Y = H * .30f;
+	auto Next = [&]() { const float Cur = Y; Y += BH + 14.f * Sc; return Cur; };
+
+	switch (GM->Menu)
+	{
+	case EQ3Menu::Main:
+		CentredText(TEXT("QUAKER 3D"), H * .06f, FLinearColor(1.f, .75f, .2f), Big, 4.5f * Sc);
+		CentredText(TEXT("Unreal Engine edition"), H * .06f + 120.f * Sc, FLinearColor(.8f, .8f, .8f), Med, Sc);
+		if (Button(TEXT("New Game"), BX, Next(), BW, BH)) GM->StartGame(0);
+		if (Button(TEXT("Team Battle  -  Open Field"), BX, Next(), BW, BH)) GM->OpenMenu(EQ3Menu::Class);
+		if (Button(TEXT("Multiplayer  -  LAN or IP"), BX, Next(), BW, BH)) { GM->OpenMenu(EQ3Menu::Multi); GM->LanSearch(); }
+		if (Button(TEXT("Level Select"), BX, Next(), BW, BH)) GM->OpenMenu(EQ3Menu::Levels);
+		if (Button(TEXT("Options"), BX, Next(), BW, BH)) GM->OpenMenu(EQ3Menu::Options);
+		if (Button(TEXT("Quit"), BX, Next(), BW, BH)) PC->ConsoleCommand(TEXT("quit"));
+		break;
+	case EQ3Menu::Pause:
+		CentredText(TEXT("PAUSED"), H * .12f, FLinearColor(1.f, .75f, .2f), Big, 2.2f * Sc);
+		Y = H * .27f;
+		if (Button(TEXT("Resume"), BX, Next(), BW, BH)) GM->CloseMenu();
+		if (GM->IsServer() && Button(GM->GameKind == 2 ? TEXT("Restart Match") : TEXT("Restart Level"), BX, Next(), BW, BH)) { if (GM->GameKind == 2) GM->StartTeam(1); else { GM->RestartLevel(); GM->CloseMenu(); } }
+		if (GM->bTeam && Button(TEXT("Change Class"), BX, Next(), BW, BH)) GM->OpenMenu(EQ3Menu::Class);
+		if (!GM->IsNetGame() && Button(TEXT("Level Select"), BX, Next(), BW, BH)) GM->OpenMenu(EQ3Menu::Levels);
+		if (Button(TEXT("Options"), BX, Next(), BW, BH)) GM->OpenMenu(EQ3Menu::Options);
+		if (Button(GM->IsNetGame() ? TEXT("Leave Game") : TEXT("Main Menu"), BX, Next(), BW, BH)) { if (GM->IsNetGame()) GM->LeaveGame(); else { GM->LoadLevel(0, true); GM->OpenMenu(EQ3Menu::Main); } }
+		if (Button(TEXT("Quit"), BX, Next(), BW, BH)) PC->ConsoleCommand(TEXT("quit"));
+		break;
+	case EQ3Menu::Options:
+	{
+		CentredText(TEXT("OPTIONS"), H * .10f, FLinearColor(1.f, .75f, .2f), Big, 2.f * Sc);
+		const float X = W * .5f - 380.f * Sc; const float TW = 360.f * Sc;
+		Y = H * .2f;
+		Slider(TEXT("Master volume"), X, Y, TW, GM->MasterVol, 0.f, 1.f, FString::Printf(TEXT("%d%%"), FMath::RoundToInt(GM->MasterVol * 100.f))); Y += 56.f * Sc;
+		Slider(TEXT("Effects volume"), X, Y, TW, GM->FxVol, 0.f, 1.f, FString::Printf(TEXT("%d%%"), FMath::RoundToInt(GM->FxVol * 100.f))); Y += 56.f * Sc;
+		Slider(TEXT("Mouse sensitivity"), X, Y, TW, GM->Sens, 0.02f, 0.30f, FString::Printf(TEXT("%.2f"), GM->Sens)); Y += 56.f * Sc;
+		Slider(TEXT("Field of view"), X, Y, TW, GM->Fov, 70.f, 120.f, FString::Printf(TEXT("%d"), FMath::RoundToInt(GM->Fov))); Y += 66.f * Sc;
+		if (Button(FString::Printf(TEXT("Invert mouse Y:  %s"), GM->bInvertY ? TEXT("ON") : TEXT("OFF")), BX, Y, BW, BH)) GM->bInvertY = !GM->bInvertY; Y += BH + 14.f * Sc;
+		if (Button(FString::Printf(TEXT("Difficulty:  %s"), *Diffs[GM->Difficulty]), BX, Y, BW, BH)) GM->Difficulty = (GM->Difficulty + 1) % 3; Y += BH + 6.f * Sc;
+		CentredText(TEXT("Difficulty applies from the next level you load."), Y, FLinearColor(.65f, .65f, .65f), Med, .8f * Sc); Y += 60.f * Sc;
+		if (Button(TEXT("Back"), BX, Y, BW, BH)) { GM->SaveSettings(); GM->Menu = GM->MenuBack; }
+		break;
+	}
+	case EQ3Menu::Levels:
+	{
+		CentredText(TEXT("SELECT LEVEL"), H * .05f, FLinearColor(1.f, .75f, .2f), Big, 2.f * Sc);
+		const int32 Cols = 4; const float CW = 270.f * Sc, CH = 50.f * Sc, Gap = 12.f * Sc;
+		const float GX = (W - (Cols * CW + (Cols - 1) * Gap)) * .5f; const float GY = H * .17f;
+		for (int32 i = 0; i < Q3Levels::Count; i++)
+			if (Button(FString::Printf(TEXT("%d  %s"), i + 1, Q3Levels::Names[i]), GX + (i % Cols) * (CW + Gap), GY + (i / Cols) * (CH + Gap), CW, CH)) GM->StartGame(i);
+		if (Button(TEXT("Back"), BX, H - 86.f * Sc, BW, BH)) GM->Menu = GM->MenuBack;
+		break;
+	}
+	case EQ3Menu::Class:
+	{
+		AQ3Player* Me = Cast<AQ3Player>(GetOwningPawn()); const int32 MyTeam = Me ? Me->Team : 0;
+		const FLinearColor TCol = Q3Team::Color(MyTeam);
+		CentredText(GM->bTeam ? FString::Printf(TEXT("%s TEAM  -  choose your class"), Q3Team::Name(MyTeam)) : FString(TEXT("TEAM BATTLE  -  choose your class")), H * .04f, TCol + FLinearColor(.2f, .2f, .2f), Big, 1.6f * Sc);
+		CentredText(TEXT("Capture the enemy flag 3 times (or lead after 10 minutes). Bots fill every other class on both teams."), H * .04f + 70.f * Sc, FLinearColor(.75f, .75f, .75f), Med, .75f * Sc);
+		const float CW = 330.f * Sc, CH = 150.f * Sc, Gap = 14.f * Sc; const float GX = (W - (3 * CW + 2 * Gap)) * .5f, GY = H * .2f;
+		for (int32 i = 0; i < 9; i++)
+		{
+			const FQ3Class& C = Q3Team::Class(i); const float BX2 = GX + (i % 3) * (CW + Gap), BY2 = GY + (i / 3) * (CH + Gap);
+			if (Button(TEXT(""), BX2, BY2, CW, CH)) { if (!GM->bTeam) GM->StartTeam(i); else { if (Me) Me->ServerChooseClass(i); GM->CloseMenu(); } }
+			DrawRect(C.Color, BX2 + 2.f, BY2 + 2.f, 10.f * Sc, CH - 4.f);
+			static const int32 Dummy = 0; (void)Dummy;
+			FString Guns; for (int32 g : C.Guns) if (g != 0) Guns += (Guns.IsEmpty() ? TEXT("") : TEXT(", ")) + FString(Q3Weapons::Get(g).Name);
+			DrawText(C.Name, (GM->bTeam && Me && i == Me->NextCls) ? FLinearColor(1.f, .9f, .4f) : FLinearColor::White, BX2 + 22.f * Sc, BY2 + 8.f * Sc, Big, .85f * Sc);
+			DrawText(FString::Printf(TEXT("%d health, speed %.2fx"), C.Hp, C.Speed), FLinearColor(.9f, .9f, .9f), BX2 + 22.f * Sc, BY2 + 50.f * Sc, Med, .75f * Sc);
+			DrawText(Guns, FLinearColor(1.f, .8f, .4f), BX2 + 22.f * Sc, BY2 + 78.f * Sc, Med, .75f * Sc);
+			DrawText(C.Blurb, FLinearColor(.7f, .7f, .7f), BX2 + 22.f * Sc, BY2 + 108.f * Sc, Med, .62f * Sc);
+		}
+		if (Button(TEXT("Back"), BX, H - 80.f * Sc, BW, BH)) { if (GM->bTeam) GM->CloseMenu(); else GM->Menu = EQ3Menu::Main; }
+		if (GM->bTeam) CentredText(TEXT("A new class starts when you next respawn (at once if you are in your own base)."), H - 120.f * Sc, FLinearColor(.65f, .65f, .65f), Med, .7f * Sc);
+		break;
+	}
+	case EQ3Menu::Multi:
+	{
+		CentredText(TEXT("MULTIPLAYER"), H * .05f, FLinearColor(1.f, .75f, .2f), Big, 2.f * Sc);
+		const float X = W * .5f - 440.f * Sc; float Yy = H * .17f;
+		DrawText(TEXT("Host a game on this computer (others join over your network):"), FLinearColor(.85f, .85f, .85f), X, Yy, Med, .85f * Sc); Yy += 34.f * Sc;
+		const float HW = 280.f * Sc;
+		if (Button(TEXT("Co-op  (level 1)"), X, Yy, HW, BH)) GM->HostGame(0, 0, 1);
+		if (Button(TEXT("Deathmatch  (PvP)"), X + HW + 14.f * Sc, Yy, HW, BH)) GM->HostGame(1, 4, 1);
+		if (Button(TEXT("Team Battle"), X + (HW + 14.f * Sc) * 2.f, Yy, HW, BH)) GM->HostGame(2, 0, 1);
+		Yy += BH + 30.f * Sc;
+		DrawText(TEXT("Join a game by address (type the host's IP address, then Enter):"), FLinearColor(.85f, .85f, .85f), X, Yy, Med, .85f * Sc); Yy += 34.f * Sc;
+		static const struct { FKey K; const TCHAR* C; } Typed[] = { { EKeys::Zero, TEXT("0") }, { EKeys::One, TEXT("1") }, { EKeys::Two, TEXT("2") }, { EKeys::Three, TEXT("3") }, { EKeys::Four, TEXT("4") }, { EKeys::Five, TEXT("5") }, { EKeys::Six, TEXT("6") }, { EKeys::Seven, TEXT("7") }, { EKeys::Eight, TEXT("8") }, { EKeys::Nine, TEXT("9") }, { EKeys::NumPadZero, TEXT("0") }, { EKeys::NumPadOne, TEXT("1") }, { EKeys::NumPadTwo, TEXT("2") }, { EKeys::NumPadThree, TEXT("3") }, { EKeys::NumPadFour, TEXT("4") }, { EKeys::NumPadFive, TEXT("5") }, { EKeys::NumPadSix, TEXT("6") }, { EKeys::NumPadSeven, TEXT("7") }, { EKeys::NumPadEight, TEXT("8") }, { EKeys::NumPadNine, TEXT("9") }, { EKeys::Period, TEXT(".") }, { EKeys::Decimal, TEXT(".") }, { EKeys::Semicolon, TEXT(":") } };
+		for (const auto& T : Typed) if (PC->WasInputKeyJustPressed(T.K) && GM->JoinText.Len() < 24) GM->JoinText += T.C;
+		if (PC->WasInputKeyJustPressed(EKeys::BackSpace) && GM->JoinText.Len() > 0) GM->JoinText.LeftChopInline(1);
+		DrawRect(FLinearColor(.05f, .05f, .07f, .95f), X, Yy, 520.f * Sc, BH);
+		DrawText(GM->JoinText + ((int32)(FPlatformTime::Seconds() * 2.0) % 2 ? TEXT("_") : TEXT(" ")), FLinearColor::White, X + 12.f * Sc, Yy + 12.f * Sc, Med, Sc);
+		if (Button(TEXT("Join"), X + 540.f * Sc, Yy, 200.f * Sc, BH, GM->JoinText.Len() > 0) || PC->WasInputKeyJustPressed(EKeys::Enter)) { if (GM->JoinText.Len() > 0) GM->JoinGame(GM->JoinText); }
+		Yy += BH + 30.f * Sc;
+		DrawText(TEXT("Games found on this network:"), FLinearColor(.85f, .85f, .85f), X, Yy, Med, .85f * Sc);
+		if (Button(TEXT("Search again"), X + 540.f * Sc, Yy - 8.f * Sc, 200.f * Sc, 40.f * Sc)) GM->LanSearch();
+		Yy += 40.f * Sc;
+		if (GM->LanGames.Num() == 0) DrawText(FPlatformTime::Seconds() < GM->LanSearchUntil ? TEXT("searching...") : TEXT("none found"), FLinearColor(.6f, .6f, .6f), X, Yy, Med, .8f * Sc);
+		for (int32 i = 0; i < GM->LanGames.Num() && i < 4; i++)
+		{
+			const auto& G = GM->LanGames[i]; static const TCHAR* Kinds[3] = { TEXT("Co-op"), TEXT("Deathmatch"), TEXT("Team Battle") };
+			if (Button(FString::Printf(TEXT("%s   -   %d player(s)   -   %s"), Kinds[FMath::Clamp(G.Kind, 0, 2)], G.Players, *G.Address), X, Yy, 740.f * Sc, 44.f * Sc)) GM->JoinGame(G.Address);
+			Yy += 52.f * Sc;
+		}
+		if (Button(TEXT("Back"), BX, H - 86.f * Sc, BW, BH)) GM->Menu = GM->MenuBack;
+		break;
+	}
+	case EQ3Menu::Over:
+	{
+		const bool bDraw = GM->Winner == 2;
+		if (GM->GameKind == 2)
+		{
+			CentredText(bDraw ? FString(TEXT("A DRAW")) : FString::Printf(TEXT("%s TEAM WINS"), Q3Team::Name(GM->Winner)), H * .12f, bDraw ? FLinearColor::White : Q3Team::Color(GM->Winner), Big, 3.f * Sc);
+			CentredText(FString::Printf(TEXT("RED %d  :  %d BLUE"), GM->TeamScore[0], GM->TeamScore[1]), H * .12f + 130.f * Sc, FLinearColor(1.f, .85f, .4f), Big, 1.4f * Sc);
+		}
+		else CentredText(GM->OverText, H * .12f, FLinearColor(1.f, .85f, .4f), Big, 2.2f * Sc);
+		Y = H * .5f;
+		if (GM->IsServer()) { if (Button(TEXT("Play Again"), BX, Next(), BW, BH)) { if (GM->GameKind == 2) GM->StartTeam(1); else GM->RestartLevel(); GM->CloseMenu(); } }
+		else CentredText(TEXT("Waiting for the host to start the next round"), Y, FLinearColor(.75f, .75f, .75f), Med, .9f * Sc);
+		if (Button(GM->IsNetGame() ? TEXT("Leave Game") : TEXT("Main Menu"), BX, Next(), BW, BH)) { if (GM->IsNetGame()) GM->LeaveGame(); else { GM->LoadLevel(0, true); GM->OpenMenu(EQ3Menu::Main); } }
+		break;
+	}
+	default: break;
+	}
+}
+
+void AQ3Hud::DrawAutomap(AQ3GameMode* GM, AQ3Player* P)
+{
+	if (GM->MapMode == 0 || GM->Lvl.Size == 0) return;
+	const FQ3Level& L = GM->Lvl; const int32 S = L.Size; const float W = Canvas->SizeX, H = Canvas->SizeY, Z = Sc;
+	const int32 F = (L.bStairs && P->GetActorLocation().Z > Q3::UpZ * .5f) ? 1 : 0;
+	if (GM->Seen[F].Num() != S * S) return;
+	const float PX = P->GetActorLocation().X / Q3::Cell, PY = P->GetActorLocation().Y / Q3::Cell;
+	float Bx, By, Size, Cell, VX, VY;                      // the box; the cell size; the world cell at the box's bottom-left
+	if (GM->MapMode == 1) { Size = 210.f * Z; Bx = W - Size - 20.f * Z; By = 60.f * Z; const float View = 21.f; Cell = Size / View; VX = PX - View / 2.f; VY = PY - View / 2.f; }
+	else { Size = FMath::Min(H, W) * .8f; Bx = (W - Size) * .5f; By = (H - Size) * .5f; Cell = Size / S; VX = 0.f; VY = 0.f; }
+	DrawRect(FLinearColor(0, 0, 0, GM->MapMode == 2 ? .72f : .55f), Bx, By, Size, Size);
+	// screen x grows with the grid y (to the right), screen y grows upward with the grid x (the way you face at the start)
+	auto ToScreen = [&](float GX, float GY) { return FVector2D(Bx + (GY - VY) * Cell, By + Size - (GX - VX) * Cell); };
+	const int32 X0 = FMath::Max(0, FMath::FloorToInt(VX)), X1 = FMath::Min(S - 1, FMath::CeilToInt(VX + Size / Cell)), Y0 = FMath::Max(0, FMath::FloorToInt(VY)), Y1 = FMath::Min(S - 1, FMath::CeilToInt(VY + Size / Cell));
+	for (int32 X = X0; X <= X1; X++) for (int32 Y = Y0; Y <= Y1; Y++)
+	{
+		if (!GM->Seen[F][Y * S + X]) continue;
+		const TCHAR C = F == 0 ? L.At(X, Y) : L.UAt(X, Y);
+		FLinearColor Col = C == TEXT('#') ? FLinearColor(.6f, .43f, .27f) : C == TEXT('=') ? FLinearColor(1.f, .67f, .16f) : C == TEXT('w') ? FLinearColor::Black : FLinearColor(.2f, .18f, .17f, .92f);
+		if (C == TEXT('#'))
+		{
+			bool bEdge = false; for (int32 k = 0; k < 4 && !bEdge; k++) { const int32 NX = X + (k == 0 ? 1 : k == 1 ? -1 : 0), NY = Y + (k == 2 ? 1 : k == 3 ? -1 : 0); if ((F == 0 ? L.At(NX, NY) : L.UAt(NX, NY)) != TEXT('#')) bEdge = true; }
+			if (!bEdge) continue;
+		}
+		const FVector2D S0 = ToScreen(X + 1.f, Y);
+		float RX = S0.X, RY = S0.Y, RW = Cell + .5f, RH = Cell + .5f;
+		if (RX < Bx) { RW -= Bx - RX; RX = Bx; } if (RY < By) { RH -= By - RY; RY = By; }
+		if (RX + RW > Bx + Size) RW = Bx + Size - RX; if (RY + RH > By + Size) RH = By + Size - RY;
+		if (RW > 0.f && RH > 0.f) DrawRect(Col, RX, RY, RW, RH);
+	}
+	auto Inside = [&](const FVector2D& Q) { return Q.X >= Bx && Q.X <= Bx + Size && Q.Y >= By && Q.Y <= By + Size; };
+	for (TActorIterator<AQ3Enemy> It(GetWorld()); It; ++It)                         // living enemies on this floor: red dots
+	{
+		if (It->bDead) continue;
+		const FVector Lo = It->GetActorLocation(); if ((L.bStairs && Lo.Z > Q3::UpZ * .5f ? 1 : 0) != F) continue;
+		const FVector2D Q = ToScreen(Lo.X / Q3::Cell, Lo.Y / Q3::Cell); if (!Inside(Q)) continue;
+		const float D = (It->bBoss ? 14.f : 8.f) * Z; DrawRect(FLinearColor(1.f, .08f, .05f), Q.X - D / 2, Q.Y - D / 2, D, D);
+	}
+	for (TActorIterator<AQ3Bot> It(GetWorld()); It; ++It)                              // bots: team coloured dots (cloaked enemies stay hidden)
+	{
+		if (It->bDead || (It->bCloak && It->Team != P->Team)) continue;
+		const FVector2D Q = ToScreen(It->GetActorLocation().X / Q3::Cell, It->GetActorLocation().Y / Q3::Cell); if (!Inside(Q)) continue;
+		const float D = 9.f * Z; DrawRect(FLinearColor::White, Q.X - D / 2 - 1.f, Q.Y - D / 2 - 1.f, D + 2.f, D + 2.f); DrawRect(Q3Team::Color(It->Team), Q.X - D / 2 + 1.f, Q.Y - D / 2 + 1.f, D - 2.f, D - 2.f);
+	}
+	{ // you: an arrow pointing the way you face
+		const FVector2D Q = ToScreen(PX, PY); const float Yaw = FMath::DegreesToRadians(P->GetControlRotation().Yaw); const float A = FMath::Max(14.f * Z, Cell * 1.3f);
+		const FVector2D Dir(FMath::Sin(Yaw), -FMath::Cos(Yaw)), Side(-Dir.Y, Dir.X);
+		const FVector2D Tip = Q + Dir * A * .6f, Tail = Q - Dir * A * .4f;
+		const FLinearColor G(.4f, 1.f, .5f);
+		DrawLine(Tail.X, Tail.Y, Tip.X, Tip.Y, G, 3.f * Z); DrawLine(Tip.X, Tip.Y, Tip.X - Dir.X * A * .4f + Side.X * A * .3f, Tip.Y - Dir.Y * A * .4f + Side.Y * A * .3f, G, 3.f * Z); DrawLine(Tip.X, Tip.Y, Tip.X - Dir.X * A * .4f - Side.X * A * .3f, Tip.Y - Dir.Y * A * .4f - Side.Y * A * .3f, G, 3.f * Z);
+	}
+	const FLinearColor Edge(1, 1, 1, .5f); DrawRect(Edge, Bx, By, Size, 2.f); DrawRect(Edge, Bx, By + Size - 2.f, Size, 2.f); DrawRect(Edge, Bx, By, 2.f, Size); DrawRect(Edge, Bx + Size - 2.f, By, 2.f, Size);
+	DrawText(FString(L.bStairs ? (F == 1 ? TEXT("UPPER FLOOR") : TEXT("GROUND FLOOR")) : TEXT("LEVEL MAP")) + (GM->MapMode == 2 ? TEXT("   [M] close") : TEXT("")), FLinearColor(1.f, .85f, .5f), Bx + 8.f * Z, By + 4.f * Z, Med, .8f * Z);
+}
+
+void AQ3Hud::DrawHUD()
+{
+	Super::DrawHUD();
+	APlayerController* PC = GetOwningPlayerController();
+	AQ3GameMode* GM = AQ3GameMode::Get(GetWorld());
+	if (!GM || !Canvas || !PC) return;
+	Big = GEngine->GetLargeFont(); Med = GEngine->GetMediumFont();
+	const float W = Canvas->SizeX, H = Canvas->SizeY; const float S = FMath::Max(1.f, H / 720.f); Sc = S;
+
+	if (GM->Menu != EQ3Menu::None)
+	{
+		PC->GetMousePosition(MX, MY);
+		{ // controller: the left stick moves the pointer, A clicks
+			FVector2D St(PC->GetInputAnalogKeyState(EKeys::Gamepad_LeftX), -PC->GetInputAnalogKeyState(EKeys::Gamepad_LeftY));
+			if (St.Size() > .25f) { PadX = FMath::Clamp(MX + (float)St.X * 900.f * GetWorld()->GetDeltaSeconds() * 1.f, 0.f, W); PadY = FMath::Clamp(MY + (float)St.Y * 900.f * GetWorld()->GetDeltaSeconds() * 1.f, 0.f, H); PC->SetMouseLocation((int32)PadX, (int32)PadY); MX = PadX; MY = PadY; }
+		}
+		bClick = PC->WasInputKeyJustPressed(EKeys::LeftMouseButton) || PC->WasInputKeyJustPressed(EKeys::Gamepad_FaceButton_Bottom); bDown = PC->IsInputKeyDown(EKeys::LeftMouseButton) || PC->IsInputKeyDown(EKeys::Gamepad_FaceButton_Bottom);
+		DrawMenu(GM, PC);
+		return;
+	}
+	AQ3Player* P = Cast<AQ3Player>(GetOwningPawn());
+	if (!P) return;
+	const FLinearColor White(1, 1, 1), Red(1, .25f, .2f), Gold(1.f, .85f, .3f), Cyan(.4f, .9f, 1.f);
+
+	if (P->DamageT > 0.f) DrawRect(FLinearColor(.8f, 0, 0, FMath::Min(.5f, P->DamageT)), 0, 0, W, H);
+	DrawRect(White, W * .5f - 1.f, H * .5f - 9.f * S, 2.f, 18.f * S);
+	DrawRect(White, W * .5f - 9.f * S, H * .5f - 1.f, 18.f * S, 2.f);
+
+	const FQ3Weapon& Wp = Q3Weapons::Get(P->Cur);
+	DrawText(FString::Printf(TEXT("HEALTH %d"), FMath::CeilToInt(P->Health)), P->Health < 30.f ? Red : White, 24.f * S, H - 64.f * S, Big, S);
+	if (P->Armor > 0.f) DrawText(FString::Printf(TEXT("%s %d"), Q3Armors::Get(P->ArmorTier).Name, FMath::CeilToInt(P->Armor)), Q3Armors::Get(P->ArmorTier).Color + FLinearColor(.2f, .2f, .2f), 24.f * S, H - 100.f * S, Med, S);
+	DrawText(FString::Printf(TEXT("%s  %s"), Wp.Name, P->Cur == 7 ? TEXT("-") : *FString::FromInt(P->Ammo[P->Cur])), Wp.Color, W - 360.f * S, H - 64.f * S, Big, S);
+	for (int32 i = 0; i < 10; i++)
+		DrawText(FString::FromInt((i + 1) % 10), !P->bHas[i] ? FLinearColor(.3f, .3f, .3f) : (i == P->Cur ? Gold : White), W - 360.f * S + i * 32.f * S, H - 100.f * S, Med, S);
+
+	DrawAutomap(GM, P);
+	if (GM->bTeam)
+	{
+		const float Cx = W * .5f;
+		auto Side = [&](const FString& T, const FLinearColor& C, float X, float Y, UFont* F, float Sz, bool bRight) { float TW = 0, TH = 0; GetTextSize(T, TW, TH, F, Sz); DrawText(T, C, bRight ? X - TW : X, Y, F, Sz); };
+		Side(FString::Printf(TEXT("RED %d"), GM->TeamScore[0]), Q3Team::Color(0), Cx - 30.f * S, 6.f * S, Big, 1.3f * S, true);
+		CentredText(TEXT(":"), 6.f * S, White, Big, 1.3f * S);
+		Side(FString::Printf(TEXT("%d BLUE"), GM->TeamScore[1]), Q3Team::Color(1), Cx + 30.f * S, 6.f * S, Big, 1.3f * S, false);
+		const int32 Sec = FMath::Max(0, FMath::CeilToInt(GM->MatchLeft));
+		CentredText(FString::Printf(TEXT("first to %d     %d:%02d"), GM->CapLimit, Sec / 60, Sec % 60), 52.f * S, White, Med, .85f * S);
+		for (int32 F = 0; F < 2; F++)
+		{
+			const FString St = GM->FlagState[F] == 0 ? FString(TEXT("at base")) : GM->FlagState[F] == 1 ? FString(TEXT("TAKEN")) : FString(TEXT("DROPPED"));
+			Side(FString::Printf(TEXT("%s flag: %s"), Q3Team::Name(F), *St), Q3Team::Color(F) + FLinearColor(.15f, .15f, .15f), Cx - 215.f * S + F * 230.f * S, 78.f * S, Med, .8f * S, false);
+		}
+		if (FPlatformTime::Seconds() < GM->EventUntil) CentredText(GM->EventText, 108.f * S, FLinearColor(1.f, 1.f, .2f), Big, S);
+		if (P->bHasFlag) CentredText(TEXT("YOU HAVE THE ENEMY FLAG - run it back to your base!"), H * .66f, Q3Team::Color(1 - P->Team), Big, S);
+		if (P->Cls == 8) DrawText(FString::Printf(TEXT("%s  %ds"), P->bCloak ? TEXT("CLOAKED") : TEXT("Cloak (left Ctrl)"), FMath::CeilToInt(P->CloakE)), P->bCloak ? Cyan : White, 24.f * S, H - 150.f * S, Med, S);
+		DrawText(FString::Printf(TEXT("Class: %s   [C] change class   K %d  D %d"), Q3Team::Class(P->Cls).Name, P->Kills, P->Deaths), White, 24.f * S, H - 128.f * S, Med, .8f * S);
+	}
+	else if (GM->GameKind == 1)
+	{
+		DrawText(FString::Printf(TEXT("DEATHMATCH  -  first to %d frags"), GM->FragLimit), Gold, 24.f * S, 18.f * S, Big, S);
+		DrawText(FString::Printf(TEXT("Your frags: %d   deaths: %d"), P->Kills, P->Deaths), White, 24.f * S, 56.f * S, Med, S);
+		if (FPlatformTime::Seconds() < GM->EventUntil) CentredText(GM->EventText, 108.f * S, FLinearColor(1.f, 1.f, .2f), Big, S);
+	}
+	else
+	{
+	const bool bUpstairs = GM->Lvl.bStairs && P->GetActorLocation().Z > Q3::UpZ * .5f;
+	DrawText(FString::Printf(TEXT("Level %d  -  %s%s"), GM->LevelIndex + 1, Q3Levels::Names[GM->LevelIndex], GM->Lvl.bStairs ? (bUpstairs ? TEXT("   (upper floor)") : TEXT("   (ground floor)")) : TEXT("")), Gold, 24.f * S, 18.f * S, Big, S);
+	DrawText(FString::Printf(TEXT("Enemies left: %d"), GM->Alive), White, 24.f * S, 56.f * S, Med, S);
+	}
+
+	// boss health bar
+	{
+		static const TCHAR* BossNames[6] = { TEXT("THE WARDEN"), TEXT("THE IRON COLOSSUS"), TEXT("THE OVERLORD"), TEXT("THE GARGOYLE KING"), TEXT("THE DOOM WYRM"), TEXT("THE DREAD EMPEROR") };
+		AQ3Enemy* Boss = nullptr; float Bd = 5500.f;
+		for (TActorIterator<AQ3Enemy> It(GetWorld()); It; ++It) if (It->bBoss && !It->bDead) { const float Dd = FVector::Dist(It->GetActorLocation(), P->GetActorLocation()); if (Dd < Bd) { Bd = Dd; Boss = *It; } }
+		if (Boss)
+		{
+			const float BW = FMath::Min(W * .5f, 640.f * S), BH = 20.f * S, BX = (W - BW) * .5f, BY = 96.f * S;
+			CentredText(BossNames[FMath::Clamp(GM->LevelIndex / 4, 0, 5)], BY - 34.f * S, Red, Med, S);
+			DrawRect(FLinearColor(0, 0, 0, .75f), BX - 3.f, BY - 3.f, BW + 6.f, BH + 6.f);
+			const float F = Boss->Pct() / 100.f;
+			DrawRect(F > .4f ? FLinearColor(.8f, .08f, .06f) : FLinearColor(1.f, .45f, .05f), BX, BY, BW * F, BH);
+		}
+	}
+	if (GM->IsNetGame() && GM->GameKind != 2 && FPlatformTime::Seconds() < GM->EventUntil) CentredText(GM->EventText, H * .12f + 70.f * S, FLinearColor(1.f, 1.f, .2f), Med, S);
+	if (GM->IsNetGame() && GetOwningPlayerController() && GetOwningPlayerController()->IsInputKeyDown(EKeys::Tab))        // hold Tab: who is in the game
+	{
+		float Ty = H * .25f; DrawRect(FLinearColor(0, 0, 0, .6f), W * .5f - 260.f * S, Ty - 10.f * S, 520.f * S, 40.f * S * (1 + 8));
+		DrawText(TEXT("PLAYER                     KILLS   DEATHS"), Gold, W * .5f - 240.f * S, Ty, Med, S); Ty += 34.f * S;
+		for (TActorIterator<AQ3Player> It(GetWorld()); It; ++It)
+		{
+			const FString Nm = FString::Printf(TEXT("%s%s"), It->GetPlayerState() ? *FString::Printf(TEXT("Player %d"), It->GetPlayerState()->GetPlayerId()) : TEXT("Player"), It->IsLocallyControlled() ? TEXT(" (you)") : TEXT(""));
+			DrawText(FString::Printf(TEXT("%-26s %4d   %5d"), *Nm, It->Kills, It->Deaths), GM->bTeam ? Q3Team::Color(It->Team) : White, W * .5f - 240.f * S, Ty, Med, .9f * S); Ty += 30.f * S;
+		}
+	}
+	if (FPlatformTime::Seconds() < GM->SaveMsgUntil) CentredText(GM->SaveMsg, H * .2f, FLinearColor(.6f, 1.f, .6f), Big, S);
+	if (P->bDead) CentredText(P->RespawnIn > 0.f ? FString::Printf(TEXT("YOU DIED  -  respawning in %d"), FMath::Max(1, FMath::CeilToInt(P->RespawnIn))) : FString(TEXT("YOU DIED  -  press R")), H * .4f, Red, Big, 1.5f * S);
+	else if (GM->bCleared()) CentredText(TEXT("LEVEL CLEAR  -  press N for the next level"), H * .35f, Gold, Big, 1.2f * S);
+}

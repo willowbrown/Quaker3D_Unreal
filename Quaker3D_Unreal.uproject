@@ -1,0 +1,14 @@
+{
+	"FileVersion": 3,
+	"EngineAssociation": "5.9",
+	"Category": "",
+	"Description": "Quaker 3D - an original Quake-style first person shooter, rebuilt in Unreal Engine. All art is made in code.",
+	"Modules": [
+		{
+			"Name": "Quaker3D_Unreal",
+			"Type": "Runtime",
+			"LoadingPhase": "Default",
+			"AdditionalDependencies": [ "Engine", "CoreUObject" ]
+		}
+	]
+}
