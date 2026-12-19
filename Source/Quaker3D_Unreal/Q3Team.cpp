@@ -22,7 +22,10 @@
 #include "Components/DirectionalLightComponent.h"
 #include "Engine/SkyLight.h"
 #include "Engine/PostProcessVolume.h"
-#define QUAKER_SUN_BIAS -0.5f
+#include "Engine/ExponentialHeightFog.h"
+#include "Components/ExponentialHeightFogComponent.h"
+#include "Components/VolumetricCloudComponent.h"
+#define QUAKER_SUN_BIAS -0.95f
 #include "Components/SkyLightComponent.h"
 #include "Components/SkyAtmosphereComponent.h"
 #include "GameFramework/PlayerStart.h"
@@ -453,6 +456,7 @@ void AQ3LevelActor::BuildOutdoor(const FQ3Level& L)
 		M->SetCollisionProfileName(TEXT("BlockAll")); M->SetCastShadow(bShadow); M->ClearInstances();
 		return M;
 	};
+	for (UInstancedStaticMeshComponent* Cp : { Walls, Floors, Ceils, Steps }) { Cp->SetStaticMesh(Q3::CubeMesh()); Cp->SetCollisionProfileName(TEXT("BlockAll")); Cp->ClearInstances(); }
 	Walls->SetMaterial(0, Q3::Mat(this, FLinearColor(.62f, .58f, .52f) * .7f)); Walls->SetCastShadow(true);
 	Floors->SetMaterial(0, Q3::Mat(this, FLinearColor(.52f, .47f, .40f) * .6f)); Ceils->SetMaterial(0, Q3::Mat(this, FLinearColor(.27f, .26f, .25f)));
 	Steps->SetMaterial(0, Q3::Mat(this, FLinearColor(.5f, .45f, .4f)));
@@ -483,6 +487,115 @@ void AQ3LevelActor::BuildOutdoor(const FQ3Level& L)
 		Lt->SetupAttachment(RootComponent); Lt->RegisterComponent(); Lt->SetWorldLocation(At + FVector(0, 0, RoofTop + 300.f));
 		Lt->SetIntensity(9000.f); Lt->SetAttenuationRadius(2400.f); Lt->SetLightColor(Q3Team::Color(T)); Lt->SetCastShadows(false);
 	}
+
+	// ---- scenery: ground patches and paths, grass, flowers, rocks, bushes, a pine forest round the field, distant hills, brick joints and windows on the buildings, roof tiles
+	{
+		enum { DIRT, GRASS_D, GRASS_L, PATH, BLADE0, BLADE1, BLADE2, FLOWER_Y, FLOWER_W, FLOWER_R, ROCK, ROCK_D, BUSH, TRUNK, PINE, LEAF, HILL, HILL2, MORTAR, BRICK_D, BRICK_L, GLASS, FRAME, TILE_R, TILE_B, FAR, DN };
+		struct FD { int32 Kind; FLinearColor Col; };
+		const FD Def[DN] = { {0, {.22f, .15f, .08f}}, {0, {.09f, .2f, .05f}}, {0, {.22f, .36f, .1f}}, {0, {.3f, .22f, .12f}}, {2, {.1f, .26f, .05f}}, {2, {.17f, .34f, .07f}}, {2, {.24f, .38f, .1f}},
+			{1, {.9f, .75f, .1f}}, {1, {.9f, .9f, .85f}}, {1, {.8f, .12f, .1f}}, {1, {.22f, .21f, .2f}}, {0, {.12f, .12f, .12f}}, {1, {.06f, .17f, .05f}}, {3, {.17f, .1f, .05f}}, {2, {.04f, .13f, .06f}}, {1, {.07f, .2f, .06f}},
+			{2, {.2f, .24f, .31f}}, {2, {.12f, .2f, .12f}}, {0, {.3f, .27f, .24f}}, {0, {.36f, .3f, .26f}}, {0, {.8f, .72f, .62f}}, {0, {.02f, .03f, .05f}}, {0, {.55f, .5f, .42f}}, {0, {.16f, .05f, .04f}}, {0, {.06f, .09f, .2f}}, {0, {.12f, .22f, .08f}} };
+		UInstancedStaticMeshComponent* DI[DN]; TArray<FTransform> DT[DN];
+		for (int32 i = 0; i < DN; i++)
+		{
+			DI[i] = NewObject<UInstancedStaticMeshComponent>(this);
+			DI[i]->SetStaticMesh(Def[i].Kind == 0 ? Q3::CubeMesh() : Def[i].Kind == 1 ? Q3::SphereMesh() : Def[i].Kind == 2 ? Q3::ConeMesh() : Q3::CylMesh());
+			DI[i]->SetMaterial(0, Q3::Shared(Def[i].Col));
+			DI[i]->SetCollisionEnabled(ECollisionEnabled::NoCollision); DI[i]->SetCastShadow(i == TRUNK || i == PINE || i == LEAF || i == ROCK || i == BUSH);
+			DI[i]->SetupAttachment(RootComponent); DI[i]->RegisterComponent();
+		}
+		FRandomStream R(99173);
+		auto Box = [&](int32 K_, const FVector& At, const FVector& Size, const FRotator& Rot = FRotator::ZeroRotator) { DT[K_].Add(FTransform(Rot, At, Size / 100.f)); };
+		const float FW = 60 * Q3::Cell, FH = 40 * Q3::Cell;
+		auto FreeSpot = [&](FVector& P) -> bool                                                                     // open grass, not inside a building or wall
+		{
+			for (int32 t = 0; t < 12; t++)
+			{
+				P = FVector(R.FRandRange(300.f, FW - 300.f), R.FRandRange(300.f, FH - 300.f), 0.f);
+				const int32 cx = (int32)(P.X / Q3::Cell), cy = (int32)(P.Y / Q3::Cell);
+				if (L.At(cx, cy) == TEXT('.') && !L.Roof[cy * S + cx]) return true;
+			}
+			return false;
+		};
+		Box(FAR, FVector(FW * .5f, FH * .5f, -16.f), FVector(240000.f, 240000.f, 20.f));                               // grass all the way to the horizon
+		for (int32 i = 0; i < 160; i++)                                                                              // patches of dirt and darker and lighter grass
+		{
+			FVector P; if (!FreeSpot(P)) continue;
+			const float Sx = R.FRandRange(300.f, 1100.f), Sy = R.FRandRange(300.f, 1100.f); const float Pr = R.FRand();
+			Box(Pr < .3f ? DIRT : Pr < .65f ? GRASS_D : GRASS_L, P + FVector(0, 0, .4f), FVector(Sx, Sy, .5f), FRotator(0, R.FRandRange(0.f, 90.f), 0));
+		}
+		for (int32 z = 17; z <= 22; z++) { Box(PATH, FVector(15 * Q3::Cell, (z + .5f) * Q3::Cell, .7f), FVector(34 * Q3::Cell, Q3::Cell * .8f, .5f)); break; }   // the trodden track between the two bases
+		Box(PATH, FVector(FW * .5f, FH * .5f, .7f), FVector(34.f * Q3::Cell, 520.f, .5f));
+		for (int32 i = 0; i < 1500; i++)                                                                              // grass tufts, clumps of tilted blades
+		{
+			FVector P; if (!FreeSpot(P)) continue;
+			for (int32 b = 0; b < 5; b++)
+			{
+				const float H = R.FRandRange(22.f, 52.f), Wd = R.FRandRange(3.f, 6.f);
+				const FVector At = P + FVector(R.FRandRange(-26.f, 26.f), R.FRandRange(-26.f, 26.f), H * .5f);
+				Box(BLADE0 + R.RandRange(0, 2), At, FVector(Wd, Wd, H), FRotator(R.FRandRange(-12.f, 12.f), R.FRandRange(0.f, 360.f), R.FRandRange(-12.f, 12.f)));
+			}
+		}
+		for (int32 i = 0; i < 420; i++) { FVector P; if (FreeSpot(P)) { const int32 K_ = FLOWER_Y + R.RandRange(0, 2); Box(K_, P + FVector(0, 0, 22.f), FVector(8.f, 8.f, 6.f)); Box(BLADE1, P + FVector(0, 0, 10.f), FVector(2.f, 2.f, 20.f)); } }
+		for (int32 i = 0; i < 90; i++)                                                                               // rocks
+		{
+			FVector P; if (!FreeSpot(P)) continue;
+			const float W = R.FRandRange(35.f, 130.f), D = W * R.FRandRange(.6f, 1.1f), Ht = W * R.FRandRange(.4f, .8f);
+			Box(R.FRand() < .7f ? ROCK : ROCK_D, P + FVector(0, 0, Ht * .35f), FVector(W, D, Ht), FRotator(R.FRandRange(-8.f, 8.f), R.FRandRange(0.f, 360.f), R.FRandRange(-8.f, 8.f)));
+		}
+		for (int32 i = 0; i < 70; i++) { FVector P; if (FreeSpot(P)) { const float W = R.FRandRange(70.f, 150.f); Box(BUSH, P + FVector(0, 0, W * .3f), FVector(W, W * R.FRandRange(.8f, 1.2f), W * .65f)); } }
+		for (int32 i = 0; i < 260; i++)                                                                              // pine forest on every side beyond the field walls
+		{
+			const int32 Side = R.RandRange(0, 3); const float Off = R.FRandRange(500.f, 4200.f);
+			FVector P = Side == 0 ? FVector(-Off, R.FRandRange(-4200.f, FH + 4200.f), 0.f) : Side == 1 ? FVector(FW + Off, R.FRandRange(-4200.f, FH + 4200.f), 0.f)
+				: Side == 2 ? FVector(R.FRandRange(-4200.f, FW + 4200.f), -Off, 0.f) : FVector(R.FRandRange(-4200.f, FW + 4200.f), FH + Off, 0.f);
+			const float Ht = R.FRandRange(1100.f, 2300.f), Rd = Ht * R.FRandRange(.14f, .2f);
+			Box(TRUNK, P + FVector(0, 0, Ht * .2f), FVector(Rd * .22f, Rd * .22f, Ht * .4f));
+			for (int32 t = 0; t < 4; t++) { const float Fr = t / 4.f; const float Hh = Ht * (.36f + (1.f - Fr) * .1f); Box(R.FRand() < .5f ? PINE : LEAF, P + FVector(0, 0, Ht * (.22f + Fr * .5f) + Hh * .5f), FVector(Rd * 2.f * (1.f - Fr * .7f), Rd * 2.f * (1.f - Fr * .7f), Hh)); }
+		}
+		for (int32 i = 0; i < 34; i++)                                                                               // hills fading into the haze
+		{
+			const float A = i * (2.f * PI / 34.f) + R.FRandRange(-.05f, .05f), Rad = R.FRandRange(34000.f, 46000.f), Wd = R.FRandRange(9000.f, 18000.f), Ht = R.FRandRange(2600.f, 7200.f);
+			Box(i % 3 ? HILL : HILL2, FVector(FW * .5f + FMath::Cos(A) * Rad * 1.4f, FH * .5f + FMath::Sin(A) * Rad, Ht * .5f - 100.f), FVector(Wd, Wd * R.FRandRange(.7f, 1.2f), Ht), FRotator(0, R.FRandRange(0.f, 360.f), 0));
+		}
+		static const int32 DX4[4] = { 1, -1, 0, 0 }, DY4[4] = { 0, 0, 1, -1 };
+		for (int32 Y = 0; Y < 40; Y++) for (int32 X = 0; X < 60; X++)
+		{
+			if (!L.Solid(X, Y)) continue;
+			for (int32 k = 0; k < 4; k++)
+			{
+				if (L.Solid(X + DX4[k], Y + DY4[k]) || X + DX4[k] < 0 || Y + DY4[k] < 0 || X + DX4[k] >= 60 || Y + DY4[k] >= 40) continue;
+				const FVector C = Q3::CellCentre(X, Y), N(DX4[k], DY4[k], 0.f); const bool bX = DX4[k] != 0;
+				auto At = [&](float U, float Z, float Th) { return FVector(C.X, C.Y, 0.f) + N * (200.f + Th * .5f) + (bX ? FVector(0, U, Z) : FVector(U, 0, Z)); };
+				auto Sz = [&](float Len, float Th, float Ht) { return bX ? FVector(Th, Len, Ht) : FVector(Len, Th, Ht); };
+				for (int32 r = 0; r < 12; r++)
+				{
+					const float Zb = r * 40.f, Off = (r % 2) * 40.f;
+					Box(MORTAR, At(0, Zb + 2.f, 1.4f), Sz(400.f, 1.4f, 3.f));
+					for (float U = -160.f + Off; U < 200.f; U += 80.f)
+					{
+						Box(MORTAR, At(U - 40.f, Zb + 21.f, 1.4f), Sz(3.f, 1.4f, 37.f));
+						const float Pr = R.FRand(); if (Pr < .34f) Box(Pr < .15f ? BRICK_D : BRICK_L, At(U, Zb + 21.f, 1.f), Sz(74.f, 1.f, 35.f));
+					}
+				}
+				if (!L.Roof[(Y + DY4[k]) * S + X + DX4[k]] && R.FRand() < .3f)                                    // a window on the outside of the buildings
+				{
+					const float U = R.FRandRange(-110.f, 110.f);
+					Box(GLASS, At(U, 270.f, 2.f), Sz(70.f, 2.f, 100.f));
+					Box(FRAME, At(U, 324.f, 3.f), Sz(86.f, 3.f, 8.f)); Box(FRAME, At(U, 216.f, 4.f), Sz(90.f, 4.f, 8.f));
+					Box(FRAME, At(U - 38.f, 270.f, 3.f), Sz(8.f, 3.f, 112.f)); Box(FRAME, At(U + 38.f, 270.f, 3.f), Sz(8.f, 3.f, 112.f)); Box(FRAME, At(U, 270.f, 3.f), Sz(5.f, 3.f, 100.f));
+				}
+				Box(BRICK_L, At(0, 14.f, 8.f), Sz(400.f, 8.f, 28.f));
+			}
+		}
+		for (int32 Y = 0; Y < 40; Y++) for (int32 X = 0; X < 60; X++)                                                 // roof tiles
+		{
+			if (L.Solid(X, Y) || !L.Roof[Y * S + X] || !(X < 19 || X > 40)) continue;
+			const FVector C = Q3::CellCentre(X, Y);
+			for (int32 i = 0; i < 16; i++) Box(X < 19 ? TILE_R : TILE_B, FVector(C.X - 187.5f + i * 25.f, C.Y, Q3::WallH + 40.4f), FVector(1.8f, 400.f, .8f));
+		}
+		for (int32 i = 0; i < DN; i++) DI[i]->AddInstances(DT[i], false);
+	}
 }
 
 void AQ3GameMode::BuildSky()
@@ -492,7 +605,7 @@ void AQ3GameMode::BuildSky()
 	{
 		Sun->GetRootComponent()->SetMobility(EComponentMobility::Movable);
 		UDirectionalLightComponent* D = Cast<UDirectionalLightComponent>(Sun->GetLightComponent());
-		D->SetIntensity(7.f); D->SetLightColor(FLinearColor(1.f, .96f, .86f)); D->SetAtmosphereSunLight(true); D->SetCastShadows(true); D->SetDynamicShadowCascades(3);
+		D->SetIntensity(7.f); D->SetLightColor(FLinearColor(1.f, .92f, .78f)); D->SetAtmosphereSunLight(true); D->SetCastShadows(true); D->SetDynamicShadowCascades(3);
 		SkyActors.Add(Sun);
 	}
 	if (ADirectionalLight* Fill = GetWorld()->SpawnActor<ADirectionalLight>(FVector(0, 0, 3200.f), FRotator(-32.f, 145.f, 0), SP))     // soft fill from the other side, so shaded walls are not black
@@ -509,11 +622,23 @@ void AQ3GameMode::BuildSky()
 		S.bOverride_AutoExposureBias = true; S.AutoExposureBias = QUAKER_SUN_BIAS;
 		SkyActors.Add(PP);
 	}
+	if (AExponentialHeightFog* Fog = GetWorld()->SpawnActor<AExponentialHeightFog>(FVector(0, 0, 0), FRotator::ZeroRotator, SP))                  // aerial haze: distance fades the hills and the forest
+	{
+		UExponentialHeightFogComponent* F = Fog->GetComponent();
+		F->SetFogDensity(.0018f); F->SetFogHeightFalloff(.5f); F->SetFogInscatteringColor(FLinearColor(.45f, .6f, .85f)); F->SetStartDistance(7000.f); F->SetFogMaxOpacity(.7f);
+		SkyActors.Add(Fog);
+	}
+	if (AVolumetricCloud* Cl = GetWorld()->SpawnActor<AVolumetricCloud>(FVector::ZeroVector, FRotator::ZeroRotator, SP))                        // real volumetric clouds
+	{
+		static UMaterialInterface* CloudMat = []{ UMaterialInterface* M = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/EngineSky/VolumetricClouds/m_SimpleVolumetricCloud_Inst.m_SimpleVolumetricCloud_Inst")); if (M) M->AddToRoot(); return M; }();
+		if (CloudMat) { if (UVolumetricCloudComponent* VC = Cl->FindComponentByClass<UVolumetricCloudComponent>()) VC->SetMaterial(CloudMat); }
+		SkyActors.Add(Cl);
+	}
 	if (ASkyAtmosphere* A = GetWorld()->SpawnActor<ASkyAtmosphere>(FVector::ZeroVector, FRotator::ZeroRotator, SP)) SkyActors.Add(A);
 	if (ASkyLight* SL = GetWorld()->SpawnActor<ASkyLight>(FVector(0, 0, 1000.f), FRotator::ZeroRotator, SP))
 	{
 		SL->GetRootComponent()->SetMobility(EComponentMobility::Movable);
-		USkyLightComponent* C = SL->GetLightComponent(); C->SetIntensity(4.f); C->SetRealTimeCaptureEnabled(true); C->RecaptureSky();
+		USkyLightComponent* C = SL->GetLightComponent(); C->SetIntensity(2.6f); C->SetRealTimeCaptureEnabled(true); C->RecaptureSky();
 		SkyActors.Add(SL);
 	}
 }
