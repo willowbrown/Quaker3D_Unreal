@@ -1,5 +1,6 @@
 #include "Q3Team.h"
 #include "Q3Common.h"
+#include "Q3Human.h"
 #include "Q3GameMode.h"
 #include "Q3Player.h"
 #include "Q3Enemy.h"
@@ -147,32 +148,10 @@ void AQ3Bot::OnRep_Dead()
 
 void AQ3Bot::BuildModel()
 {
-	const FLinearColor TC = Q3Team::Color(Team), CC = Q3Team::Class(Cls).Color, Skin(.8f, .6f, .45f), Dark(.12f, .12f, .14f);
-	const FLinearColor Pants = TC * .45f;
+	const FLinearColor TC = Q3Team::Color(Team), CC = Q3Team::Class(Cls).Color;
 	Model = Q3::Pivot(this, GetCapsuleComponent(), 0, 0, 0);
-	const float Big = Cls == 4 ? 1.25f : Cls == 0 ? .92f : 1.f;
-	LegL = Q3::Pivot(this, Model, -.15f, -.25f, 0); LegR = Q3::Pivot(this, Model, .15f, -.25f, 0);
-	Parts.Add(Q3::Prim(this, LegL, 0, 0, -.31f, 0, .2f * Big, .62f, .22f * Big, Pants));
-	Parts.Add(Q3::Prim(this, LegR, 0, 0, -.31f, 0, .2f * Big, .62f, .22f * Big, Pants));
-	Parts.Add(Q3::Prim(this, Model, 0, 0, .12f, 0, .5f * Big, .6f, .28f * Big, TC));
-	Parts.Add(Q3::Prim(this, Model, 1, 0, .62f, 0, .3f, .3f, .3f, Skin));
-	Parts.Add(Q3::Prim(this, Model, 0, 0, .75f, 0, .34f, .12f, .34f, CC));                         // helmet in the class colour
-	ArmL = Q3::Pivot(this, Model, -.34f * Big, .38f, 0); ArmR = Q3::Pivot(this, Model, .34f * Big, .38f, 0);
-	Parts.Add(Q3::Prim(this, ArmL, 0, 0, -.28f, 0, .14f, .56f, .14f, TC));
-	Parts.Add(Q3::Prim(this, ArmR, 0, 0, -.28f, 0, .14f, .56f, .14f, TC));
-	GunMesh = Q3::Prim(this, ArmR, 0, 0, -.5f, .3f, .1f, .1f, .55f, Dark);
-	Parts.Add(GunMesh);
-	switch (Cls)                                                                                   // a few extras so the classes can be told apart
-	{
-	case 1: Parts.Add(Q3::Prim(this, Model, 0, 0, .18f, .15f, .42f, .4f, .06f, CC)); break;          // armor plate
-	case 2: Parts.Add(Q3::Prim(this, Model, 2, 0, .2f, -.22f, .16f, .3f, .16f, FLinearColor(.8f, .15f, .1f))); break;      // fuel tank
-	case 3: Parts.Add(Q3::Prim(this, Model, 2, .25f, .55f, 0, .08f, .45f, .08f, FLinearColor(.25f, .27f, .25f), 90.f, 0, 0)); break;   // rocket tube
-	case 4: Parts.Add(Q3::Prim(this, Model, 0, 0, .3f, 0, .7f, .12f, .36f, CC)); break;               // shoulder pads
-	case 5: Parts.Add(Q3::Prim(this, Model, 0, 0, .82f, 0, .42f, .1f, .42f, FLinearColor(1.f, .85f, .1f))); break;          // hard hat
-	case 6: Parts.Add(Q3::Prim(this, Model, 0, 0, .22f, .15f, .3f, .08f, .05f, FLinearColor::White)); Parts.Add(Q3::Prim(this, Model, 0, 0, .22f, .15f, .08f, .3f, .05f, FLinearColor::White)); break;   // white cross
-	case 7: Parts.Add(Q3::Prim(this, Model, 0, 0, .62f, .12f, .3f, .08f, .08f, FLinearColor(.1f, .8f, .9f))); break;       // scope visor
-	case 8: Parts.Add(Q3::Prim(this, Model, 0, 0, .6f, .15f, .3f, .2f, .04f, FLinearColor(.05f, .05f, .08f))); break;       // mask
-	}
+	const Q3Human::FHuman H = Q3Human::Build(this, Model, TC, CC, Cls, Cls * 5 + Team * 3, &Parts);
+	LegL = H.LegL; LegR = H.LegR; ArmL = H.ArmL; ArmR = H.ArmR; GunMesh = H.Gun;
 }
 
 void AQ3Bot::Setup(int32 InTeam, int32 InCls)

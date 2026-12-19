@@ -1,5 +1,6 @@
 ﻿#include "Q3Player.h"
 #include "Q3GunModel.h"
+#include "Q3Human.h"
 #include "Q3Common.h"
 #include "Q3Enemy.h"
 #include "Q3Rocket.h"
@@ -118,18 +119,8 @@ void AQ3Player::BuildBody()
 	const FLinearColor TC = bT ? Q3Team::Color(Team) : FLinearColor::MakeFromHSV8((uint8)((Pid * 53) % 256), 200, 220), CC = bT ? Q3Team::Class(Cls).Color : TC;
 	const FLinearColor Skin(.8f, .6f, .45f), Dark(.12f, .12f, .14f), Pants = TC * .45f;
 	Body = Q3::Pivot(this, GetCapsuleComponent(), 0, 0, 0);
-	const float Big = Cls == 4 ? 1.25f : Cls == 0 ? .92f : 1.f;
-	BodyLegL = Q3::Pivot(this, Body, -.15f, -.25f, 0); BodyLegR = Q3::Pivot(this, Body, .15f, -.25f, 0);
-	Q3::Prim(this, BodyLegL, 0, 0, -.31f, 0, .2f * Big, .62f, .22f * Big, Pants);
-	Q3::Prim(this, BodyLegR, 0, 0, -.31f, 0, .2f * Big, .62f, .22f * Big, Pants);
-	Q3::Prim(this, Body, 0, 0, .12f, 0, .5f * Big, .6f, .28f * Big, TC);
-	Q3::Prim(this, Body, 1, 0, .62f, 0, .3f, .3f, .3f, Skin);
-	Q3::Prim(this, Body, 0, 0, .75f, 0, .34f, .12f, .34f, CC);
-	USceneComponent* AL = Q3::Pivot(this, Body, -.34f * Big, .38f, 0); USceneComponent* AR = Q3::Pivot(this, Body, .34f * Big, .38f, 0);
-	Q3::Prim(this, AL, 0, 0, -.28f, 0, .14f, .56f, .14f, TC);
-	Q3::Prim(this, AR, 0, 0, -.28f, 0, .14f, .56f, .14f, TC);
-	AR->SetRelativeRotation(FRotator(-70.f, 0, 0));
-	Q3::Prim(this, AR, 0, 0, -.5f, .3f, .1f, .1f, .55f, Dark);
+	const Q3Human::FHuman H = Q3Human::Build(this, Body, TC, CC, Cls, Pid * 7 + Team, nullptr);
+	BodyLegL = H.LegL; BodyLegR = H.LegR; H.ArmR->SetRelativeRotation(FRotator(-70.f, 0, 0));
 	BodyKey = ((GM && GM->bTeam) ? 1000 : 0) + Team * 100 + Cls + Pid * 10000;
 }
 
