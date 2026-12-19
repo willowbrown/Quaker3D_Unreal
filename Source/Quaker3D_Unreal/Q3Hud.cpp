@@ -14,40 +14,92 @@
 #include "InputCoreTypes.h"
 #include "HAL/PlatformTime.h"
 
+void AQ3Hud::Shadow(const FString& T, const FLinearColor& C, float X, float Y, UFont* F, float Scale)
+{
+	DrawText(T, FLinearColor(0, 0, 0, .75f), X + 2.f * Sc, Y + 2.f * Sc, F, Scale);
+	DrawText(T, C, X, Y, F, Scale);
+}
+
 void AQ3Hud::CentredText(const FString& T, float Y, const FLinearColor& C, UFont* F, float Scale)
 {
 	float W = 0, H = 0; GetTextSize(T, W, H, F, Scale);
-	DrawText(T, C, (Canvas->SizeX - W) * .5f, Y, F, Scale);
+	Shadow(T, C, (Canvas->SizeX - W) * .5f, Y, F, Scale);
+}
+
+// a vertical gradient from Top to Bot
+void AQ3Hud::Gradient(float X, float Y, float W, float H, const FLinearColor& Top, const FLinearColor& Bot)
+{
+	const int32 N = 12;
+	for (int32 i = 0; i < N; i++) DrawRect(FMath::Lerp(Top, Bot, (i + .5f) / N), X, Y + H * i / N, W, H / N + 1.f);
+}
+
+// a dark glass panel with a bevelled edge and gold corner brackets
+void AQ3Hud::Panel(float X, float Y, float W, float H, float A)
+{
+	Gradient(X, Y, W, H, FLinearColor(.13f, .13f, .16f, A), FLinearColor(.02f, .02f, .03f, A));
+	DrawRect(FLinearColor(1, 1, 1, .18f), X, Y, W, 1.f); DrawRect(FLinearColor(0, 0, 0, .6f), X, Y + H - 1.f, W, 1.f);
+	DrawRect(FLinearColor(1, 1, 1, .06f), X, Y, 1.f, H); DrawRect(FLinearColor(0, 0, 0, .4f), X + W - 1.f, Y, 1.f, H);
+	const FLinearColor G(.95f, .72f, .25f, .85f); const float L = 10.f * Sc, T = 2.f;
+	DrawRect(G, X, Y, L, T); DrawRect(G, X, Y, T, L); DrawRect(G, X + W - L, Y, L, T); DrawRect(G, X + W - T, Y, T, L);
+	DrawRect(G, X, Y + H - T, L, T); DrawRect(G, X, Y + H - L, T, L); DrawRect(G, X + W - L, Y + H - T, L, T); DrawRect(G, X + W - T, Y + H - L, T, L);
+}
+
+// a status bar: dark well, glossy fill, quarter ticks
+void AQ3Hud::StatBar(float X, float Y, float W, float H, float Frac, const FLinearColor& C)
+{
+	DrawRect(FLinearColor(0, 0, 0, .8f), X - 2.f, Y - 2.f, W + 4.f, H + 4.f);
+	DrawRect(FLinearColor(.12f, .12f, .13f, 1.f), X, Y, W, H);
+	const float F = FMath::Clamp(Frac, 0.f, 1.f);
+	if (F > 0.f) { Gradient(X, Y, W * F, H, C * 1.35f + FLinearColor(.08f, .08f, .08f, 0), C * .55f); DrawRect(FLinearColor(1, 1, 1, .22f), X, Y, W * F, H * .22f); }
+	for (int32 i = 1; i < 4; i++) DrawRect(FLinearColor(0, 0, 0, .55f), X + W * i / 4.f, Y, 2.f, H);
+}
+
+void AQ3Hud::Vignette(float W, float H, float Strength)
+{
+	for (int32 i = 0; i < 12; i++)
+	{
+		const float T = (12 - i) * .014f * Strength, Th = (i + 1) * 7.f * Sc * (H / 720.f > 1.f ? 1.f : 1.f);
+		DrawRect(FLinearColor(0, 0, 0, T), 0, 0, W, Th * .6f); DrawRect(FLinearColor(0, 0, 0, T), 0, H - Th * .6f, W, Th * .6f);
+		DrawRect(FLinearColor(0, 0, 0, T), 0, 0, Th, H); DrawRect(FLinearColor(0, 0, 0, T), W - Th, 0, Th, H);
+	}
 }
 
 bool AQ3Hud::Button(const FString& T, float X, float Y, float W, float H, bool bOn)
 {
 	const bool bHover = MX >= X && MX <= X + W && MY >= Y && MY <= Y + H;
-	DrawRect(bHover && bOn ? FLinearColor(.85f, .42f, .06f, .95f) : FLinearColor(.07f, .07f, .09f, .9f), X, Y, W, H);
-	const FLinearColor Edge(.95f, .75f, .25f, bOn ? .9f : .3f);
-	DrawRect(Edge, X, Y, W, 2.f); DrawRect(Edge, X, Y + H - 2.f, W, 2.f); DrawRect(Edge, X, Y, 2.f, H); DrawRect(Edge, X + W - 2.f, Y, 2.f, H);
+	DrawRect(FLinearColor(0, 0, 0, .55f), X + 3.f, Y + 4.f, W, H);                                           // drop shadow
+	if (bHover && bOn) Gradient(X, Y, W, H, FLinearColor(.98f, .55f, .14f, .97f), FLinearColor(.5f, .2f, .03f, .97f));
+	else Gradient(X, Y, W, H, FLinearColor(.2f, .2f, .23f, .94f), FLinearColor(.06f, .06f, .08f, .94f));
+	DrawRect(FLinearColor(1, 1, 1, bHover && bOn ? .45f : .2f), X, Y, W, 1.f);                                // bevel highlight
+	DrawRect(FLinearColor(0, 0, 0, .7f), X, Y + H - 2.f, W, 2.f);
+	const FLinearColor Edge(.95f, .75f, .25f, bOn ? (bHover ? 1.f : .6f) : .2f);
+	DrawRect(Edge, X, Y, W, 1.f); DrawRect(Edge, X, Y + H - 1.f, W, 1.f); DrawRect(Edge, X, Y, 1.f, H); DrawRect(Edge, X + W - 1.f, Y, 1.f, H);
+	if (bOn) DrawRect(FLinearColor(.95f, .5f, .1f, bHover ? 1.f : .7f), X, Y, 4.f * Sc, H);                   // accent bar
 	float TW = 0, TH = 0; GetTextSize(T, TW, TH, Med, Sc);
-	DrawText(T, bOn ? FLinearColor(1, 1, 1) : FLinearColor(.45f, .45f, .45f), X + (W - TW) * .5f, Y + (H - TH) * .5f, Med, Sc);
+	Shadow(T, bOn ? (bHover ? FLinearColor(1, 1, 1) : FLinearColor(.92f, .92f, .92f)) : FLinearColor(.45f, .45f, .45f), X + (W - TW) * .5f, Y + (H - TH) * .5f, Med, Sc);
 	return bHover && bClick && bOn;
 }
 
 void AQ3Hud::Slider(const FString& Label, float X, float Y, float TrackW, float& Val, float Mn, float Mx, const FString& Txt)
 {
-	DrawText(Label, FLinearColor(1, 1, 1), X, Y, Med, Sc);
+	Shadow(Label, FLinearColor(1, 1, 1), X, Y, Med, Sc);
 	const float TX = X + 300.f * Sc, TY = Y + 10.f * Sc;
-	DrawRect(FLinearColor(.2f, .2f, .22f, .95f), TX, TY, TrackW, 8.f * Sc);
+	DrawRect(FLinearColor(0, 0, 0, .8f), TX - 2.f, TY - 2.f, TrackW + 4.f, 8.f * Sc + 4.f); DrawRect(FLinearColor(.14f, .14f, .16f, 1.f), TX, TY, TrackW, 8.f * Sc);
 	if (bDown && MX >= TX - 10.f && MX <= TX + TrackW + 10.f && MY >= Y - 8.f * Sc && MY <= Y + 36.f * Sc)
 		Val = FMath::Lerp(Mn, Mx, FMath::Clamp((MX - TX) / TrackW, 0.f, 1.f));
 	const float K = (Val - Mn) / (Mx - Mn);
-	DrawRect(FLinearColor(.85f, .42f, .06f), TX, TY, TrackW * K, 8.f * Sc);
-	DrawRect(FLinearColor(1.f, .85f, .4f), TX + TrackW * K - 6.f * Sc, TY - 8.f * Sc, 12.f * Sc, 24.f * Sc);
+	Gradient(TX, TY, TrackW * K, 8.f * Sc, FLinearColor(1.f, .6f, .15f), FLinearColor(.55f, .22f, .04f));
+	Gradient(TX + TrackW * K - 7.f * Sc, TY - 8.f * Sc, 14.f * Sc, 24.f * Sc, FLinearColor(1.f, .92f, .6f), FLinearColor(.7f, .5f, .15f)); DrawRect(FLinearColor(0, 0, 0, .6f), TX + TrackW * K - 7.f * Sc, TY + 15.f * Sc, 14.f * Sc, 1.f);
 	DrawText(Txt, FLinearColor(1.f, .85f, .4f), TX + TrackW + 20.f * Sc, Y, Med, Sc);
 }
 
 void AQ3Hud::DrawMenu(AQ3GameMode* GM, APlayerController* PC)
 {
 	const float W = Canvas->SizeX, H = Canvas->SizeY;
-	DrawRect(FLinearColor(0.f, 0.f, 0.f, GM->Menu == EQ3Menu::Main ? .72f : .6f), 0, 0, W, H);
+	const float A0 = GM->Menu == EQ3Menu::Main ? .84f : .72f;
+	Gradient(0, 0, W, H, FLinearColor(.07f, .045f, .04f, A0), FLinearColor(.0f, .0f, .0f, A0));
+	Vignette(W, H, 2.2f);
+	{ const float Tm = (float)FPlatformTime::Seconds(); for (int32 i = 0; i < 56; i++) { const float Fx = FMath::Frac(i * .6180339f), Ph = FMath::Frac(Tm * (.025f + .02f * (i % 5)) + i * .137f); const float Px = Fx * W + FMath::Sin(Tm * .6f + i) * 24.f * Sc, Py = H * (1.05f - Ph * 1.1f), Sz = (2.f + (i % 3)) * Sc; DrawRect(FLinearColor(1.f, .5f + .25f * Fx, .12f, (1.f - Ph) * .55f), Px, Py, Sz, Sz); } }
 	const float BW = 380.f * Sc, BH = 54.f * Sc, BX = (W - BW) * .5f;
 	const FString Diffs[3] = { TEXT("Easy"), TEXT("Normal"), TEXT("Hard") };
 	float Y = H * .30f;
@@ -56,7 +108,9 @@ void AQ3Hud::DrawMenu(AQ3GameMode* GM, APlayerController* PC)
 	switch (GM->Menu)
 	{
 	case EQ3Menu::Main:
-		CentredText(TEXT("QUAKER 3D"), H * .06f, FLinearColor(1.f, .75f, .2f), Big, 4.5f * Sc);
+		CentredText(TEXT("QUAKER 3D"), H * .06f + 4.f * Sc, FLinearColor(.45f, .12f, .02f), Big, 4.5f * Sc);
+		CentredText(TEXT("QUAKER 3D"), H * .06f, FLinearColor(1.f, .78f, .25f), Big, 4.5f * Sc);
+		Gradient(W * .5f - 300.f * Sc, H * .06f + 112.f * Sc, 600.f * Sc, 3.f * Sc, FLinearColor(.95f, .55f, .1f, 0.f), FLinearColor(.95f, .55f, .1f, 1.f));
 		CentredText(TEXT("Unreal Engine edition"), H * .06f + 120.f * Sc, FLinearColor(.8f, .8f, .8f), Med, Sc);
 		if (Button(TEXT("New Game"), BX, Next(), BW, BH)) GM->StartGame(0);
 		if (Button(TEXT("Team Battle  -  Open Field"), BX, Next(), BW, BH)) GM->OpenMenu(EQ3Menu::Class);
@@ -253,16 +307,43 @@ void AQ3Hud::DrawHUD()
 	if (!P) return;
 	const FLinearColor White(1, 1, 1), Red(1, .25f, .2f), Gold(1.f, .85f, .3f), Cyan(.4f, .9f, 1.f);
 
+	Vignette(W, H, P->Health < 30.f ? 1.4f + .8f * FMath::Abs(FMath::Sin((float)FPlatformTime::Seconds() * 4.f)) : 1.f);
 	if (P->DamageT > 0.f) DrawRect(FLinearColor(.8f, 0, 0, FMath::Min(.5f, P->DamageT)), 0, 0, W, H);
-	DrawRect(White, W * .5f - 1.f, H * .5f - 9.f * S, 2.f, 18.f * S);
-	DrawRect(White, W * .5f - 9.f * S, H * .5f - 1.f, 18.f * S, 2.f);
+	{                                                                                                     // crosshair: outlined arms with a gap and a centre dot
+		const float Gp = 6.f * S, Ln = 11.f * S, Th = 2.f * S, Cx = W * .5f, Cy = H * .5f; const FLinearColor Ol(0, 0, 0, .85f);
+		auto Arm = [&](float X, float Y, float Wd, float Ht) { DrawRect(Ol, X - 1.f, Y - 1.f, Wd + 2.f, Ht + 2.f); DrawRect(FLinearColor(1, 1, 1, .95f), X, Y, Wd, Ht); };
+		Arm(Cx - Gp - Ln, Cy - Th * .5f, Ln, Th); Arm(Cx + Gp, Cy - Th * .5f, Ln, Th); Arm(Cx - Th * .5f, Cy - Gp - Ln, Th, Ln); Arm(Cx - Th * .5f, Cy + Gp, Th, Ln);
+		DrawRect(FLinearColor(1, .3f, .2f, .9f), Cx - 1.f * S, Cy - 1.f * S, 2.f * S, 2.f * S);
+	}
 
 	const FQ3Weapon& Wp = Q3Weapons::Get(P->Cur);
-	DrawText(FString::Printf(TEXT("HEALTH %d"), FMath::CeilToInt(P->Health)), P->Health < 30.f ? Red : White, 24.f * S, H - 64.f * S, Big, S);
-	if (P->Armor > 0.f) DrawText(FString::Printf(TEXT("%s %d"), Q3Armors::Get(P->ArmorTier).Name, FMath::CeilToInt(P->Armor)), Q3Armors::Get(P->ArmorTier).Color + FLinearColor(.2f, .2f, .2f), 24.f * S, H - 100.f * S, Med, S);
-	DrawText(FString::Printf(TEXT("%s  %s"), Wp.Name, P->Cur == 7 ? TEXT("-") : *FString::FromInt(P->Ammo[P->Cur])), Wp.Color, W - 360.f * S, H - 64.f * S, Big, S);
-	for (int32 i = 0; i < 10; i++)
-		DrawText(FString::FromInt((i + 1) % 10), !P->bHas[i] ? FLinearColor(.3f, .3f, .3f) : (i == P->Cur ? Gold : White), W - 360.f * S + i * 32.f * S, H - 100.f * S, Med, S);
+	{                                                                                                     // bottom left: health and armour
+		const float PX = 18.f * S, PY = H - 112.f * S, PW = 330.f * S, PH = 96.f * S;
+		Panel(PX, PY, PW, PH);
+		const float Hp = P->Health / FMath::Max(1.f, P->MaxHealth); const FLinearColor HC = Hp > .6f ? FLinearColor(.25f, .8f, .25f) : Hp > .3f ? FLinearColor(.95f, .75f, .15f) : FLinearColor(.9f, .15f, .1f);
+		DrawRect(FLinearColor(.9f, .2f, .15f), PX + 16.f * S, PY + 22.f * S, 22.f * S, 8.f * S); DrawRect(FLinearColor(.9f, .2f, .15f), PX + 23.f * S, PY + 15.f * S, 8.f * S, 22.f * S);          // red cross
+		Shadow(FString::Printf(TEXT("%d"), FMath::CeilToInt(P->Health)), P->Health < 30.f ? Red : White, PX + 52.f * S, PY + 2.f * S, Big, 1.6f * S);
+		StatBar(PX + 16.f * S, PY + 50.f * S, PW - 32.f * S, 12.f * S, Hp, HC);
+		const FQ3Armor& Ar = Q3Armors::Get(FMath::Max(0, P->ArmorTier));
+		if (P->Armor > 0.f) { StatBar(PX + 16.f * S, PY + 72.f * S, PW - 32.f * S, 8.f * S, P->Armor / 150.f, Ar.Color + FLinearColor(.15f, .15f, .15f)); Shadow(FString::Printf(TEXT("%s %d"), Ar.Name, FMath::CeilToInt(P->Armor)), Ar.Color + FLinearColor(.25f, .25f, .25f), PX + 150.f * S, PY + 12.f * S, Med, .85f * S); }
+		else StatBar(PX + 16.f * S, PY + 72.f * S, PW - 32.f * S, 8.f * S, 0.f, FLinearColor(.4f, .5f, .6f));
+	}
+	{                                                                                                     // bottom right: weapon, ammo and the ten slots
+		const float PW = 372.f * S, PH = 96.f * S, PX = W - PW - 18.f * S, PY = H - 112.f * S;
+		Panel(PX, PY, PW, PH);
+		const bool bLow = P->Cur != 7 && P->Ammo[P->Cur] <= 5;
+		Shadow(Wp.Name, Wp.Color + FLinearColor(.15f, .15f, .15f), PX + 18.f * S, PY + 8.f * S, Med, .95f * S);
+		Shadow(P->Cur == 7 ? FString(TEXT("--")) : FString::FromInt(P->Ammo[P->Cur]), bLow ? Red : White, PX + PW - 150.f * S, PY + 2.f * S, Big, 1.5f * S);
+		for (int32 i = 0; i < 10; i++)
+		{
+			const float CX = PX + 18.f * S + i * 34.f * S, CY = PY + 60.f * S, CW = 28.f * S, CH = 24.f * S; const bool bCur = i == P->Cur;
+			Gradient(CX, CY, CW, CH, bCur ? FLinearColor(.95f, .65f, .15f, .95f) : FLinearColor(.2f, .2f, .22f, P->bHas[i] ? .9f : .35f), bCur ? FLinearColor(.5f, .3f, .05f, .95f) : FLinearColor(.05f, .05f, .06f, P->bHas[i] ? .9f : .35f));
+			DrawRect(FLinearColor(1, 1, 1, bCur ? .5f : .15f), CX, CY, CW, 1.f);
+			DrawRect(P->bHas[i] ? FLinearColor(.95f, .75f, .25f, bCur ? 1.f : .45f) : FLinearColor(.3f, .3f, .3f, .3f), CX, CY + CH - 2.f, CW, 2.f);
+			float TW = 0, TH = 0; const FString Nm = FString::FromInt((i + 1) % 10); GetTextSize(Nm, TW, TH, Med, .85f * S);
+			DrawText(Nm, !P->bHas[i] ? FLinearColor(.3f, .3f, .3f) : (bCur ? FLinearColor(0.05f, .03f, 0) : White), CX + (CW - TW) * .5f, CY + (CH - TH) * .5f, Med, .85f * S);
+		}
+	}
 
 	DrawAutomap(GM, P);
 	if (GM->bTeam)
@@ -282,19 +363,19 @@ void AQ3Hud::DrawHUD()
 		if (FPlatformTime::Seconds() < GM->EventUntil) CentredText(GM->EventText, 108.f * S, FLinearColor(1.f, 1.f, .2f), Big, S);
 		if (P->bHasFlag) CentredText(TEXT("YOU HAVE THE ENEMY FLAG - run it back to your base!"), H * .66f, Q3Team::Color(1 - P->Team), Big, S);
 		if (P->Cls == 8) DrawText(FString::Printf(TEXT("%s  %ds"), P->bCloak ? TEXT("CLOAKED") : TEXT("Cloak (left Ctrl)"), FMath::CeilToInt(P->CloakE)), P->bCloak ? Cyan : White, 24.f * S, H - 150.f * S, Med, S);
-		DrawText(FString::Printf(TEXT("Class: %s   [C] change class   K %d  D %d"), Q3Team::Class(P->Cls).Name, P->Kills, P->Deaths), White, 24.f * S, H - 128.f * S, Med, .8f * S);
+		Shadow(FString::Printf(TEXT("Class: %s   [C] change class   K %d  D %d"), Q3Team::Class(P->Cls).Name, P->Kills, P->Deaths), White, 24.f * S, H - 128.f * S, Med, .8f * S);
 	}
 	else if (GM->GameKind == 1)
 	{
-		DrawText(FString::Printf(TEXT("DEATHMATCH  -  first to %d frags"), GM->FragLimit), Gold, 24.f * S, 18.f * S, Big, S);
-		DrawText(FString::Printf(TEXT("Your frags: %d   deaths: %d"), P->Kills, P->Deaths), White, 24.f * S, 56.f * S, Med, S);
+		Shadow(FString::Printf(TEXT("DEATHMATCH  -  first to %d frags"), GM->FragLimit), Gold, 24.f * S, 18.f * S, Big, S);
+		Shadow(FString::Printf(TEXT("Your frags: %d   deaths: %d"), P->Kills, P->Deaths), White, 24.f * S, 56.f * S, Med, S);
 		if (FPlatformTime::Seconds() < GM->EventUntil) CentredText(GM->EventText, 108.f * S, FLinearColor(1.f, 1.f, .2f), Big, S);
 	}
 	else
 	{
 	const bool bUpstairs = GM->Lvl.bStairs && P->GetActorLocation().Z > Q3::UpZ * .5f;
-	DrawText(FString::Printf(TEXT("Level %d  -  %s%s"), GM->LevelIndex + 1, Q3Levels::Names[GM->LevelIndex], GM->Lvl.bStairs ? (bUpstairs ? TEXT("   (upper floor)") : TEXT("   (ground floor)")) : TEXT("")), Gold, 24.f * S, 18.f * S, Big, S);
-	DrawText(FString::Printf(TEXT("Enemies left: %d"), GM->Alive), White, 24.f * S, 56.f * S, Med, S);
+	Shadow(FString::Printf(TEXT("Level %d  -  %s%s"), GM->LevelIndex + 1, Q3Levels::Names[GM->LevelIndex], GM->Lvl.bStairs ? (bUpstairs ? TEXT("   (upper floor)") : TEXT("   (ground floor)")) : TEXT("")), Gold, 24.f * S, 18.f * S, Big, S);
+	Shadow(FString::Printf(TEXT("Enemies left: %d"), GM->Alive), White, 24.f * S, 56.f * S, Med, S);
 	}
 
 	// boss health bar
