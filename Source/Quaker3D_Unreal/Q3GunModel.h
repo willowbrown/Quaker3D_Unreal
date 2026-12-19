@@ -164,16 +164,40 @@ namespace Q3Gun
 			static const FH Lh[10] = { {0,0,0,0}, {20,0,-3,1}, {22,0,-1,1}, {14,0,-3,1}, {22,0,0,1}, {12,0,-4,1}, {30,0,1.5f,1}, {6,0,11.5f,1}, {6,0,-5,1}, {20,0,.5f,1} };
 			const FLinearColor Skin(.82f, .58f, .44f), Sleeve(.16f, .2f, .12f), Cuff(.1f, .1f, .08f);
 			const int32 I = FMath::Clamp(W, 0, 9);
-			auto Hand = [&](const FH& H, bool bRight)
-			{
-				const float S = bRight ? 1.f : -1.f;
-				B.P(0, H.X, H.Y, H.Z, 8.f, 6.2f, 5.f, Skin);                                                  // palm
-				B.P(0, H.X + 3.2f, H.Y - S * 3.4f, H.Z, 2.2f, 1.8f, 4.4f, Skin);                              // fingers wrapped round
-				B.P(0, H.X + 4.6f, H.Y - S * 1.4f, H.Z, 1.6f, 4.6f, 4.2f, Skin);                              // finger tips
-				B.P(0, H.X + 1.f, H.Y + S * 3.2f, H.Z + 2.2f, 5.f, 1.8f, 2.2f, Skin, 0, 0, 0);                // thumb
-				B.P(0, H.X - 5.f, H.Y + S * 1.f, H.Z - 1.f, 4.f, 6.4f, 5.6f, Cuff);                           // cuff
-				B.P(0, H.X - 20.f, H.Y + S * 6.f, H.Z - 6.f, 30.f, 7.f, 6.f, Sleeve, 14.f, -S * 15.f);        // forearm, running back toward the shoulder
-			};
+				auto Hand = [&](const FH& H, bool bRight)
+				{
+					const float S = bRight ? 1.f : -1.f;
+					const FLinearColor SkinD(.62f, .41f, .3f), SkinL(.9f, .66f, .52f), Nail(.92f, .75f, .68f), Vein(.5f, .38f, .38f), Leather(.07f, .045f, .03f), Hair(.2f, .12f, .07f);
+					B.P(0, H.X, H.Y, H.Z, 7.f, 6.f, 4.8f, Skin);                                                   // palm
+					B.P(1, H.X - 1.5f, H.Y + S * .6f, H.Z - .6f, 7.f, 6.6f, 5.4f, SkinD);                          // heel of the hand
+					B.P(1, H.X + 1.f, H.Y + S * 3.6f, H.Z + .6f, 5.4f, 3.6f, 4.2f, Skin);                          // thumb muscle
+					for (int32 f = 0; f < 4; f++)                                                                   // four fingers, each with knuckle, two joints and a nail
+					{
+						const float Z = H.Z + 1.85f - f * 1.25f, Th = f == 3 ? 1.0f : 1.2f;
+						B.P(1, H.X + 3.2f, H.Y - S * 1.6f, Z, 1.9f, 1.8f, Th + .2f, SkinL);                        // knuckle
+						B.P(0, H.X + 3.6f, H.Y - S * 3.5f, Z, 1.7f, 3.4f, Th, Skin);                               // first segment
+						B.P(1, H.X + 3.7f, H.Y - S * 5.2f, Z, 1.8f, 1.6f, Th + .1f, SkinD);                        // middle joint
+						B.P(0, H.X + 4.9f, H.Y - S * 4.6f, Z, 2.8f, 1.5f, Th - .05f, Skin);                        // second segment curling back
+						B.P(1, H.X + 6.2f, H.Y - S * 3.7f, Z, 1.7f, 1.5f, Th - .05f, Skin);                        // fingertip
+						B.P(0, H.X + 6.3f, H.Y - S * 3.7f, Z + Th * .44f, 1.2f, 1.1f, .12f, Nail);                 // fingernail
+					}
+					B.P(1, H.X + 1.f, H.Y + S * 3.4f, H.Z + 2.6f, 3.f, 2.6f, 2.6f, SkinL);                         // base of the thumb
+					B.P(0, H.X + 3.f, H.Y + S * 3.2f, H.Z + 3.1f, 4.2f, 1.9f, 1.9f, Skin, 0, -S * 12.f, 0);        // thumb, first part
+					B.P(1, H.X + 5.1f, H.Y + S * 2.8f, H.Z + 3.2f, 1.9f, 1.8f, 1.8f, SkinD);                       // thumb joint
+					B.P(0, H.X + 6.4f, H.Y + S * 2.3f, H.Z + 3.2f, 2.6f, 1.7f, 1.6f, Skin, 0, -S * 22.f, 0);       // thumb tip
+					B.P(0, H.X + 7.5f, H.Y + S * 2.f, H.Z + 3.5f, 1.1f, 1.2f, .12f, Nail);                         // thumbnail
+					for (int32 k = 0; k < 4; k++) B.P(0, H.X + .6f, H.Y - S * (.2f + k * 1.1f), H.Z + 2.45f, 5.f, .3f, .14f, Vein);   // tendons and veins on the back of the hand
+					for (int32 k = 0; k < 6; k++) B.P(0, H.X - 7.f + k * .4f, H.Y + S * (1.f + k * .5f), H.Z + 2.9f, .6f, .25f, .08f, Hair);   // a little arm hair
+					B.P(2, H.X - 5.8f, H.Y + S * 1.f, H.Z - 1.f, 4.f, 5.2f, 4.8f, Skin);                           // wrist
+					B.P(0, H.X - 5.2f, H.Y + S * 1.2f, H.Z + 1.f, 2.4f, 2.2f, .3f, SkinD);                         // wrist bone
+					B.P(0, H.X - 12.f, H.Y + S * 3.4f, H.Z - 3.2f, 12.f, 6.2f, 5.6f, Skin, 14.f, -S * 15.f);       // bare forearm
+					B.P(0, H.X - 11.5f, H.Y + S * 3.2f, H.Z - .6f, 9.f, 3.f, .5f, SkinL, 14.f, -S * 15.f);         // tendon highlight
+					if (!bRight) { B.P(2, H.X - 7.f, H.Y + S * 1.6f, H.Z - 1.1f, 2.6f, 6.f, 5.6f, Leather); B.P(0, H.X - 7.f, H.Y + S * 1.6f, H.Z + 2.1f, 2.8f, 3.2f, .8f, Steel); B.P(0, H.X - 7.f, H.Y + S * 1.6f, H.Z + 2.55f, 1.8f, 2.2f, .12f, Light); }   // wristwatch on the left arm
+					B.P(0, H.X - 17.f, H.Y + S * 5.6f, H.Z - 5.2f, 3.4f, 9.2f, 8.4f, Cuff, 14.f, -S * 15.f);       // rolled cuff
+					B.P(0, H.X - 32.f, H.Y + S * 9.6f, H.Z - 10.2f, 26.f, 8.6f, 8.f, Sleeve, 14.f, -S * 15.f);     // sleeve
+					B.P(0, H.X - 28.f, H.Y + S * 8.2f, H.Z - 7.f, 5.f, 4.f, .5f, Sleeve * .6f, 14.f, -S * 15.f);   // fold in the cloth
+					B.P(0, H.X - 36.f, H.Y + S * 11.f, H.Z - 11.f, 3.f, 3.f, .5f, Sleeve * .6f, 14.f, -S * 15.f);  // second fold
+				};
 			Hand(Rh[I], true);
 			if (Lh[I].bOn) Hand(Lh[I], false);
 		}
