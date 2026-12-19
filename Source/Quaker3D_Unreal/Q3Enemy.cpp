@@ -54,6 +54,7 @@ void AQ3Enemy::Humanoid(const FLinearColor& Skin)
 	const bool bBossT = Type == EQ3Type::Boss, Undead = Type == EQ3Type::Undead;
 	const FLinearColor Cloth(.22f, .26f, .15f), Helm(.2f, .24f, .17f), Grey(.52f, .6f, .5f), Dark = Skin * .55f, Light = FMath::Lerp(Skin, FLinearColor::White, .25f);
 	const FLinearColor Bone(.92f, .87f, .72f), Metal(.18f, .18f, .2f);
+	const FLinearColor Vein(.32f, .05f, .07f), Blood(.3f, .02f, .02f), Leather(.1f, .065f, .04f), Black(.015f, .015f, .02f), Rust(.28f, .17f, .1f), BrassC(.6f, .42f, .12f), Tongue(.5f, .08f, .1f);
 	const FLinearColor Eye = Glow(Undead ? FLinearColor(.35f, 1.f, .2f) : bBossT ? FLinearColor(1.f, .35f, .05f) : FLinearColor(1.f, .9f, .1f));
 	LegL = Pivot(this, Model, -.22f, -.35f, 0); LegR = Pivot(this, Model, .22f, -.35f, 0);
 	for (USceneComponent* Lg : { LegL, LegR })
@@ -62,8 +63,26 @@ void AQ3Enemy::Humanoid(const FLinearColor& Skin)
 		Prim(this, Lg, 0, 0, -.78f, .08f, .32f, .14f, .46f, Dark);
 		if (Undead) Prim(this, Lg, 0, 0, -.78f, .08f, .34f, .16f, .48f, Metal);
 		else for (int32 i = -1; i <= 1; i++) Cone(this, Lg, i * .1f, -.8f, .3f, 90, 0, 0, .035f, .14f, Bone);
+		if (!Undead)
+		{
+			Prim(this, Lg, 1, 0, -.18f, .03f, .36f, .5f, .36f, Skin);                                  // thigh muscle
+			Prim(this, Lg, 1, 0, -.4f, .1f, .24f, .2f, .2f, Light);                                     // knee
+			Cone(this, Lg, 0, -.42f, .13f, 75, 0, 0, .05f, .2f, Bone);                                  // knee spike
+			Prim(this, Lg, 1, 0, -.58f, -.05f, .26f, .3f, .26f, Skin);                                  // calf
+			Prim(this, Lg, 3, 0, -.7f, 0, .3f, .05f, .3f, Rust);                                        // ankle band
+			Prim(this, Lg, 0, 0, -.8f, .2f, .06f, .1f, .06f, Dark);                                     // toe
+		}
+		else
+		{
+			Prim(this, Lg, 1, 0, -.44f, .12f, .32f, .26f, .2f, Metal);                                  // knee pad
+			Prim(this, Lg, 0, 0, -.62f, .02f, .33f, .3f, .32f, Leather);                                // boot shaft
+			Prim(this, Lg, 0, 0, -.7f, .15f, .06f, .26f, .02f, Bone);                                   // laces
+		}
 	}
 	Prim(this, Model, 0, 0, -.28f, 0, .6f, .25f, .4f, Dark);                                  // pelvis
+	Prim(this, Model, 0, 0, -.08f, 0, .66f, .08f, .44f, Leather);                                 // belt
+	Prim(this, Model, 0, 0, -.08f, .225f, .13f, .1f, .03f, BrassC);                                // buckle
+	if (!Undead) for (int32 i = -1; i <= 1; i++) { Prim(this, Model, 0, i * .19f, -.38f, .21f, .16f, .34f, .025f, Leather, 6.f * i, 0, 0); Prim(this, Model, 0, i * .19f, -.36f, -.21f, .16f, .3f, .025f, Leather); }   // loincloth tatters
 	if (Undead)
 	{
 		Prim(this, Model, 0, 0, .25f, 0, .8f, .78f, .46f, Cloth);
@@ -77,6 +96,17 @@ void AQ3Enemy::Humanoid(const FLinearColor& Skin)
 		Prim(this, Model, 1, 0, .2f, 0, .9f, 1.f, .65f, Skin);
 		Prim(this, Model, 1, 0, -.05f, .12f, .7f, .5f, .5f, Light);
 		for (int32 i = 0; i < 3; i++) Cone(this, Model, 0, .7f - i * .35f, -.28f - i * .02f, -62, 0, 0, .07f, .32f, Dark);
+		for (int32 s = -1; s <= 1; s += 2)
+		{
+			Prim(this, Model, 1, s * .21f, .42f, .21f, .36f, .28f, .22f, Light);                         // pecs
+			Prim(this, Model, 2, s * .1f, .66f, .2f, .045f, .17f, .045f, Bone, 0, 0, s * -72.f);           // collarbone
+			Prim(this, Model, 1, s * .36f, .62f, -.05f, .3f, .24f, .26f, Skin);                           // trapezius and shoulder muscle
+			Cone(this, Model, s * .62f, .84f, 0, 0, 0, -s * 32.f, .055f, .3f, Bone);                       // shoulder spike
+			for (int32 r = 0; r < 3; r++) Prim(this, Model, 0, s * .07f, .2f - r * .1f, .3f, .12f, .075f, .04f, Light);   // abs
+			for (int32 r = 0; r < 3; r++) Prim(this, Model, 2, s * .36f, .38f - r * .13f, .05f, .03f, .17f, .03f, Bone, 0, 0, s * 76.f);   // ribs showing at the sides
+		}
+		Prim(this, Model, 0, -.16f, .12f, .305f, .2f, .12f, .02f, Blood); Prim(this, Model, 0, .12f, .45f, .31f, .12f, .2f, .02f, Blood);   // gashes
+		Prim(this, Model, 3, 0, .8f, .02f, .24f, .1f, .24f, Dark);                                     // neck
 	}
 	if (Undead)                                                                                   // head
 	{
@@ -101,6 +131,40 @@ void AQ3Enemy::Humanoid(const FLinearColor& Skin)
 			Prim(this, Model, 1, 0, .35f, .3f, .28f, .28f, .28f, Eye);
 		}
 	}
+	if (!Undead)
+	{
+		Prim(this, Model, 0, 0, 1.08f, .25f, .5f, .07f, .1f, Dark);                                       // heavy brow
+		Prim(this, Model, 0, 0, .95f, .3f, .08f, .08f, .08f, Dark);                                        // nose
+		for (int32 s = -1; s <= 1; s += 2)
+		{
+			Prim(this, Model, 1, s * .13f, 1.03f, .24f, .18f, .15f, .1f, Black);                            // eye sockets
+			Prim(this, Model, 1, s * .13f, 1.03f, .325f, .025f, .075f, .02f, Black);                        // slit pupils
+			Prim(this, Model, 1, s * .2f, .92f, .2f, .15f, .1f, .1f, Light);                                // cheekbones
+			Prim(this, Model, 1, s * .018f + s * .03f, .93f, .335f, .018f, .03f, .015f, Black);              // nostrils
+			Cone(this, Model, s * .27f, 1.0f, -.02f, 0, 0, -s * 82.f, .05f, .22f, Skin);                    // pointed ears
+		}
+		for (int32 i = -2; i <= 2; i++) Cone(this, Model, i * .06f, .77f, .29f, 0, 0, 0, .022f, .07f, Bone);   // lower teeth
+		Prim(this, Model, 0, 0, .8f, .24f, .14f, .03f, .1f, Tongue);                                        // tongue
+		Prim(this, Model, 0, .17f, 1.2f, .12f, .02f, .24f, .02f, Blood);                                    // blood on the brow
+	}
+	else
+	{
+		for (int32 s = -1; s <= 1; s += 2)
+		{
+			Prim(this, Model, 1, s * .12f, .99f, .22f, .2f, .17f, .1f, Black);                              // empty sockets
+			Prim(this, Model, 1, s * .27f, .66f, 0, .52f, .34f, .5f, Metal);                                // pauldrons
+			Prim(this, Model, 0, s * .26f, 1.0f, .08f, .04f, .3f, .04f, Leather);                           // helmet strap
+			Prim(this, Model, 0, s * .3f, .18f, .2f, .04f, .7f, .03f, Leather, 0, 0, s * 8.f);              // braces over the shoulders
+		}
+		Prim(this, Model, 0, 0, .93f, .27f, .06f, .1f, .03f, Black);                                        // nose hole
+		Prim(this, Model, 0, 0, .46f, .2f, .74f, .46f, .1f, Metal);                                        // breastplate
+		Prim(this, Model, 0, 0, .18f, .24f, .6f, .12f, .06f, Rust);                                        // lower plate
+		Prim(this, Model, 0, 0, .3f, -.36f, .5f, .62f, .24f, Metal);                                       // backpack
+		Prim(this, Model, 2, -.14f, .3f, -.5f, .2f, .22f, .2f, Rust);                                      // ammunition drum
+		for (int32 i = 0; i < 9; i++) Prim(this, Model, 2, -.3f + i * .07f, .64f - i * .085f, .325f, .036f, .08f, .036f, BrassC, 0, 0, 34.f);   // bandolier
+		for (int32 i = -2; i <= 2; i++) Prim(this, Model, 0, i * .15f, -.42f, .24f, .12f, .36f, .02f, FLinearColor(.14f, .17f, .1f), 4.f * i, 0, 0);   // ragged cloth
+		Prim(this, Model, 0, .3f, .1f, .26f, .12f, .14f, .1f, Rust);                                       // pouch
+	}
 	ArmL = Pivot(this, Model, -.55f, .55f, 0); ArmR = Pivot(this, Model, .55f, .55f, 0);
 	Prim(this, Model, 1, -.5f, .6f, 0, Undead ? .32f : .3f, Undead ? .32f : .3f, Undead ? .32f : .3f, Undead ? Metal : Dark);
 	Prim(this, Model, 1, .5f, .6f, 0, Undead ? .32f : .3f, Undead ? .32f : .3f, Undead ? .32f : .3f, Undead ? Metal : Dark);
@@ -109,6 +173,22 @@ void AQ3Enemy::Humanoid(const FLinearColor& Skin)
 		Prim(this, Ar, 3, 0, -.38f, 0, .2f, .38f, .2f, Undead ? Cloth : Skin);
 		Prim(this, Ar, 1, 0, -.78f, 0, .22f, .22f, .22f, Undead ? Grey : Dark);
 		if (!Undead) for (int32 i = -1; i <= 1; i++) Cone(this, Ar, i * .07f, -.88f, .05f, 180, 0, 0, .03f, .22f, Bone);
+		const float Sd = Ar == ArmL ? -1.f : 1.f;
+		if (!Undead)
+		{
+			Prim(this, Ar, 1, 0, -.2f, 0, .27f, .32f, .27f, Skin);                                    // bicep
+			Cone(this, Ar, 0, -.38f, -.1f, -80, 0, 0, .05f, .22f, Bone);                              // elbow spike
+			Prim(this, Ar, 2, Sd * .07f, -.5f, .08f, .014f, .12f, .014f, Vein); Prim(this, Ar, 2, -Sd * .05f, -.55f, .08f, .012f, .1f, .012f, Vein);   // veins
+			Prim(this, Ar, 3, 0, -.64f, 0, .24f, .07f, .24f, Rust);                                    // iron bracer
+			Prim(this, Ar, 0, 0, -.85f, .02f, .16f, .1f, .14f, Dark);                                  // hand
+			Prim(this, Ar, 0, Sd * -.11f, -.84f, .06f, .05f, .12f, .05f, Dark, 0, 0, Sd * 25.f);        // thumb
+		}
+		else
+		{
+			Prim(this, Ar, 3, 0, -.6f, 0, .25f, .06f, .25f, Leather);                                  // strapped cuff
+			Prim(this, Ar, 0, 0, -.2f, .0f, .08f, .3f, .24f, Metal);                                   // armour plate on the upper arm
+			Prim(this, Ar, 0, Sd * .05f, -.45f, .1f, .08f, .2f, .02f, Blood);                         // torn flesh
+		}
 	}
 	if (Undead)                                                                                   // minigun
 	{
