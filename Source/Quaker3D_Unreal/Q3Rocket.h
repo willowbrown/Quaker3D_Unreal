@@ -14,7 +14,7 @@ public:
 	TWeakObjectPtr<AActor> Shooter; FVector Vel; int32 Weapon = 3; float RadMul = 1.f, DmgMul = 1.f;
 private:
 	UPROPERTY() UStaticMeshComponent* Mesh;
-	float Life = 6.f;
+	float Life = 6.f; bool bModel = false;
 };
 
 // A short-lived glowing sphere: explosions and muzzle flashes.

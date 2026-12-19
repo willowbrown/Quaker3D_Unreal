@@ -5,6 +5,7 @@
 #include "Q3Team.h"
 #include "Q3Sfx.h"
 #include "Q3Fx.h"
+#include "Q3GunModel.h"
 #include "EngineUtils.h"
 #include "GameFramework/Pawn.h"
 #include "Components/StaticMeshComponent.h"
@@ -25,11 +26,21 @@ AQ3Rocket::AQ3Rocket()
 void AQ3Rocket::Tick(float Dt)
 {
 	Super::Tick(Dt);
-	if (!Mesh->GetStaticMesh())
+	if (!bModel)                                                                                // a missile, not a ball: body, red nose, tail fins and a burning exhaust
 	{
-		Mesh->SetStaticMesh(Q3::SphereMesh());
-		Mesh->SetMaterial(0, Q3::Mat(this, FLinearColor(1.f, .55f, .1f)));
-		Mesh->SetWorldScale3D(FVector(.22f));
+		bModel = true;
+		Q3Gun::FBuilder B{ this, Mesh, false };
+		const FLinearColor Body(.55f, .56f, .52f), Red(.7f, .08f, .06f), Dark(.12f, .12f, .14f), Fire = FLinearColor(1.f, .5f, .1f);
+		B.P(2, 0, 0, 0, 58, 9.f, 9.f, Body);                                                    // body
+		B.P(4, 40, 0, 0, 24, 9.f, 9.f, Red);                                                    // nose cone
+		B.P(2, 12, 0, 0, 5.f, 9.8f, 9.8f, Dark);                                                // band
+		B.P(2, -24, 0, 0, 8.f, 8.f, 8.f, Dark);                                                 // motor
+		for (int32 i = 0; i < 4; i++) { const float A = i * 90.f; B.P(0, -22, 0, 0, 14.f, 1.2f, 15.f, Red, 0, 0, A); }   // four fins
+		B.P(4, -42, 0, 0, 30, 9.f, 9.f, Q3::Glow(Fire), 0, 180.f);                              // flame
+		B.P(4, -52, 0, 0, 26, 5.f, 5.f, Q3::Glow(FLinearColor(1.f, .9f, .5f)), 0, 180.f);       // white-hot core
+		UPointLightComponent* Lt = NewObject<UPointLightComponent>(this);
+		Lt->SetupAttachment(Mesh); Lt->RegisterComponent(); Lt->SetRelativeLocation(FVector(-60.f, 0, 0));
+		Lt->SetIntensity(2500.f); Lt->SetAttenuationRadius(700.f); Lt->SetLightColor(FLinearColor(1.f, .55f, .2f)); Lt->SetCastShadows(false);
 	}
 	if (!HasAuthority()) return;
 	Life -= Dt;
@@ -61,7 +72,7 @@ void AQ3Rocket::Tick(float Dt)
 		Destroy();
 		return;
 	}
-	SetActorLocation(B);
+	SetActorLocation(B); if (!Vel.IsNearlyZero()) SetActorRotation(Vel.Rotation());
 }
 
 AQ3Blast::AQ3Blast()
