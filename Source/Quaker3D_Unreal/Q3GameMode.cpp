@@ -8,6 +8,7 @@
 #include "Q3Controller.h"
 #include "Q3Sfx.h"
 #include "Q3Fx.h"
+#include "Q3Shot.h"
 #include "Net/UnrealNetwork.h"
 #include "Engine/NetDriver.h"
 #include "Q3Save.h"
@@ -389,7 +390,7 @@ void AQ3GameMode::McSfx_Implementation(int32 Id, FVector At, float Vol, AActor* 
 	if (const AQ3Player* Me = Cast<AQ3Player>(UGameplayStatics::GetPlayerPawn(this, 0))) if (Skip == Me) return;
 	Q3Sfx::LocalPlay(GetWorld(), Id, At, Vol);
 }
-void AQ3GameMode::McTracer_Implementation(FVector From, FVector To, FLinearColor C, bool bThick) { Q3Fx::LocalTracer(GetWorld(), From, To, C, bThick); }
+void AQ3GameMode::McTracer_Implementation(FVector From, FVector To, FLinearColor C, bool bThick, int32 Weapon) { Q3Fx::LocalTracer(GetWorld(), From, To, C, bThick, Weapon); }
 void AQ3GameMode::McShake_Implementation(FVector At, float Mag)
 {
 	if (const APawn* Me = UGameplayStatics::GetPlayerPawn(this, 0)) Q3Fx::LocalShake(At, Me->GetActorLocation(), Mag);

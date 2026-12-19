@@ -4,7 +4,7 @@
 #include "Engine/World.h"
 #include "Q3GameMode.h"
 #include "Q3Rocket.h"
-#include "DrawDebugHelpers.h"
+#include "Q3Shot.h"
 
 float Q3Fx::ShakeMag = 0.f;
 static TArray<TWeakObjectPtr<AQ3Gib>> GStains;
@@ -71,16 +71,14 @@ namespace Q3Fx
 	}
 	void LocalBlast(UWorld* W, const FVector& At, float Radius, const FLinearColor& C, float Time)
 	{
+		if (Radius <= 12.f) { LocalImpact(W, At, C); return; }                                  // a bullet hitting something
+		if (Time >= .4f && Radius >= 150.f) LocalExplosion(W, At, Radius);                       // rockets and bosses: fire, smoke, sparks and chunks as well as the flash
 		if (AQ3Blast* B = W->SpawnActor<AQ3Blast>(At, FRotator::ZeroRotator)) B->Init(Radius, C, Time);
-	}
-	void LocalTracer(UWorld* W, const FVector& From, const FVector& To, const FLinearColor& C, bool bThick)
-	{
-		DrawDebugLine(W, From, To, C.ToFColor(true), false, bThick ? .35f : .05f, 0, bThick ? 4.f : 1.5f);
 	}
 	static AQ3GameMode* Net(UWorld* W) { AQ3GameMode* D = AQ3GameMode::Get(W); return (D && D->IsNetGame() && D->HasAuthority()) ? D : nullptr; }
 	void Blood(UWorld* W, const FVector& At, const FVector& Dir, int32 N, float Speed) { if (AQ3GameMode* D = Net(W)) D->McBlood(At, Dir, N, Speed); else LocalBlood(W, At, Dir, N, Speed); }
 	void Gibs(UWorld* W, const FVector& At, const FLinearColor& C, float Mult) { if (AQ3GameMode* D = Net(W)) D->McGibs(At, C, Mult); else LocalGibs(W, At, C, Mult); }
 	void Blast(UWorld* W, const FVector& At, float Radius, const FLinearColor& C, float Time) { if (AQ3GameMode* D = Net(W)) D->McBlast(At, Radius, C, Time); else LocalBlast(W, At, Radius, C, Time); }
-	void Tracer(UWorld* W, const FVector& From, const FVector& To, const FLinearColor& C, bool bThick) { if (AQ3GameMode* D = Net(W)) D->McTracer(From, To, C, bThick); else LocalTracer(W, From, To, C, bThick); }
+	void Tracer(UWorld* W, const FVector& From, const FVector& To, const FLinearColor& C, bool bThick, int32 Weapon) { if (AQ3GameMode* D = Net(W)) D->McTracer(From, To, C, bThick, Weapon); else LocalTracer(W, From, To, C, bThick, Weapon); }
 	void Shake(UWorld* W, const FVector& At, float Mag) { if (AQ3GameMode* D = Net(W)) D->McShake(At, Mag); else if (const APawn* P = UGameplayStatics::GetPlayerPawn(W, 0)) LocalShake(At, P->GetActorLocation(), Mag); }
 }

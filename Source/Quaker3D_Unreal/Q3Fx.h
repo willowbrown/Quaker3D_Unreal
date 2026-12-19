@@ -25,11 +25,10 @@ namespace Q3Fx
 	void Gibs(UWorld* W, const FVector& At, const FLinearColor& C, float Mult);
 	void Shake(UWorld* W, const FVector& At, float Mag);
 	void Blast(UWorld* W, const FVector& At, float Radius, const FLinearColor& C, float Time);
-	void Tracer(UWorld* W, const FVector& From, const FVector& To, const FLinearColor& C, bool bThick);
+	void Tracer(UWorld* W, const FVector& From, const FVector& To, const FLinearColor& C, bool bThick, int32 Weapon = -1);
 	// this machine only
 	void LocalBlood(UWorld* W, const FVector& At, const FVector& Dir, int32 N, float Speed);
 	void LocalGibs(UWorld* W, const FVector& At, const FLinearColor& C, float Mult);
 	void LocalShake(const FVector& At, const FVector& CamAt, float Mag);
 	void LocalBlast(UWorld* W, const FVector& At, float Radius, const FLinearColor& C, float Time);
-	void LocalTracer(UWorld* W, const FVector& From, const FVector& To, const FLinearColor& C, bool bThick);
 }

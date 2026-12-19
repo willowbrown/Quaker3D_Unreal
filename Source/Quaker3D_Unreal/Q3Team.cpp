@@ -262,7 +262,8 @@ void AQ3Bot::FireAt(const FVector& To, int32 W, float D)
 			if (Dd > Range || Dd < 1.f || FVector::DotProduct(Base, O / Dd) < (Wp.Kind == 4 ? .8f : .88f) || !Q3Combat::CanHurt(this, V)) continue;
 			UGameplayStatics::ApplyDamage(V, Dmg(), nullptr, this, nullptr);
 		}
-		if (Wp.Kind == 3) Q3Fx::Blast(GetWorld(), Eye + Base * FMath::FRandRange(150.f, Range * .7f), FMath::FRandRange(30.f, 70.f), Wp.Color, .3f);
+		if (Wp.Kind == 3) Q3Fx::Tracer(GetWorld(), Eye + Base * 70.f, Eye + Base * FMath::FRandRange(450.f, Range * .9f), Wp.Color, false, W);
+		else Q3Fx::Tracer(GetWorld(), Eye + Base * 70.f, Eye + Base * 125.f, Wp.Color, false, W);
 		return;
 	}
 	const bool bPierce = Wp.Kind == 2; const int32 Pellets = Wp.Pellets;
@@ -285,7 +286,7 @@ void AQ3Bot::FireAt(const FVector& To, int32 W, float D)
 		for (TActorIterator<AQ3Bot> It(GetWorld()); It; ++It) if (!It->bDead) Try(*It);
 		for (TActorIterator<AQ3Player> It(GetWorld()); It; ++It) if (!It->bDead) Try(*It);
 		(void)bPierce;
-		Q3Fx::Tracer(GetWorld(), Muzzle, End, Wp.Color, bPierce);
+		Q3Fx::Tracer(GetWorld(), Muzzle, End, Wp.Color, bPierce, W);
 	}
 }
 

@@ -359,7 +359,7 @@ void AQ3Enemy::BossAttacks(AQ3Player* Pl, float D)
 		bool bHit = FMath::FRand() < .65f; FVector To = bHit ? Aim : Aim + FMath::VRand() * 260.f;
 		FHitResult H; FCollisionQueryParams P(SCENE_QUERY_STAT(Q3Ball), true, this); P.AddIgnoredActor(Pl);
 		if (GetWorld()->LineTraceSingleByChannel(H, From, Aim, ECC_Visibility, P)) { To = H.ImpactPoint; bHit = false; }
-		DrawDebugLine(GetWorld(), From, To, FColor(255, 120, 20), false, .25f, 0, 14.f);
+		Q3Fx::Tracer(GetWorld(), From, To, FLinearColor(1.f, .45f, .1f), true, -2);
 		Q3Fx::Blast(GetWorld(), To, 120.f, FLinearColor(1.f, .45f, .1f), .35f);
 		if (bHit) UGameplayStatics::ApplyDamage(Pl, (float)FMath::RandRange(DmgLo, DmgHi), nullptr, this, nullptr);
 	}
@@ -380,7 +380,7 @@ void AQ3Enemy::Minigun(AQ3Player* Pl)
 	FHitResult H; FCollisionQueryParams P(SCENE_QUERY_STAT(Q3Gun), true, this); P.AddIgnoredActor(Pl);
 	if (GetWorld()->LineTraceSingleByChannel(H, From, Aim, ECC_Visibility, P)) { To = H.ImpactPoint; bHit = false; }
 	Q3Sfx::Play(GetWorld(), Q3Sfx::Minigun, From, .6f);
-	DrawDebugLine(GetWorld(), From, To, FColor(255, 220, 90), false, .06f, 0, 2.5f);
+	Q3Fx::Tracer(GetWorld(), From, To, FLinearColor(1.f, .85f, .35f), false, -1);
 	if (bHit) UGameplayStatics::ApplyDamage(Pl, (float)FMath::RandRange(GunLo, GunHi), nullptr, this, nullptr);
 }
 

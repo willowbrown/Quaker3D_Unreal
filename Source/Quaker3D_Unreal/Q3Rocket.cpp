@@ -6,6 +6,7 @@
 #include "Q3Sfx.h"
 #include "Q3Fx.h"
 #include "Q3GunModel.h"
+#include "Q3Shot.h"
 #include "EngineUtils.h"
 #include "GameFramework/Pawn.h"
 #include "Components/StaticMeshComponent.h"
@@ -41,6 +42,11 @@ void AQ3Rocket::Tick(float Dt)
 		UPointLightComponent* Lt = NewObject<UPointLightComponent>(this);
 		Lt->SetupAttachment(Mesh); Lt->RegisterComponent(); Lt->SetRelativeLocation(FVector(-60.f, 0, 0));
 		Lt->SetIntensity(2500.f); Lt->SetAttenuationRadius(700.f); Lt->SetLightColor(FLinearColor(1.f, .55f, .2f)); Lt->SetCastShadows(false);
+	}
+	{
+		const FVector Fw = GetActorForwardVector();
+		if (!bFlash) { bFlash = true; Q3Fx::LocalMuzzle(GetWorld(), GetActorLocation(), Fw, 3); }
+		TrailAge += Dt; TrailT -= Dt; if (TrailT <= 0.f && TrailAge > .12f) { TrailT = .022f; Q3Fx::LocalSmoke(GetWorld(), GetActorLocation() - Fw * 52.f, -Fw * 40.f, 11.f, 1.0f); if (FMath::FRand() < .5f) Q3Fx::LocalSparks(GetWorld(), GetActorLocation() - Fw * 55.f, -Fw, 1, false, FLinearColor(1.f, .5f, .1f)); }
 	}
 	if (!HasAuthority()) return;
 	Life -= Dt;

@@ -137,7 +137,7 @@ public:
 	UFUNCTION(NetMulticast, Unreliable) void McGibs(FVector At, FLinearColor C, float Mult);
 	UFUNCTION(NetMulticast, Unreliable) void McSfx(int32 Id, FVector At, float Vol, AActor* Skip);
 	UFUNCTION(NetMulticast, Unreliable) void McShake(FVector At, float Mag);
-	UFUNCTION(NetMulticast, Unreliable) void McTracer(FVector From, FVector To, FLinearColor C, bool bThick);
+	UFUNCTION(NetMulticast, Unreliable) void McTracer(FVector From, FVector To, FLinearColor C, bool bThick, int32 Weapon);
 private:
 	UPROPERTY() AQ3LevelActor* LevelActor = nullptr;
 	UPROPERTY() AActor* Start = nullptr;

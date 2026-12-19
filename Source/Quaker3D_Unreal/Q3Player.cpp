@@ -382,7 +382,7 @@ void AQ3Player::HitScan(const FVector& Muzzle, const FVector& Eye, const FVector
 		const FVector Pt = Eye + Dir * T;
 		if (FVector::Dist2D(Pt, C) < 48.f && FMath::Abs(Pt.Z - C.Z) < 95.f) UGameplayStatics::ApplyDamage(V, (float)Dmg, GetController(), this, nullptr);
 	}
-	Q3Fx::Tracer(GetWorld(), Muzzle, End, Col, bPierce);
+	Q3Fx::Tracer(GetWorld(), Muzzle, End, Col, bPierce, Cur);
 }
 
 // Flamethrower and chainsaw: hurt every enemy in a cone in front of you.
@@ -409,7 +409,11 @@ void AQ3Player::Melee(int32 WI)
 		AQ3Player* E = *It; if (E == this || E->bDead || !Q3Combat::CanHurt(this, E) || !InCone(E)) continue;
 		UGameplayStatics::ApplyDamage(E, (float)FMath::RandRange(W.DmgMin, W.DmgMax), GetController(), this, nullptr);
 	}
-	if (W.Kind == 3) Q3Fx::Blast(GetWorld(), From + Fwd * FMath::FRandRange(150.f, Range * .7f) - FVector(0, 0, 25.f), FMath::FRandRange(30.f, 70.f), W.Color, .3f);
+	{
+		const FRotator Rt = Fwd.Rotation(); const FVector Mz = From + Fwd * 70.f + FRotationMatrix(Rt).GetScaledAxis(EAxis::Y) * 22.f - FRotationMatrix(Rt).GetScaledAxis(EAxis::Z) * 18.f;
+		if (W.Kind == 3) Q3Fx::Tracer(GetWorld(), Mz, From + Fwd * FMath::FRandRange(450.f, Range * .9f) - FVector(0, 0, 25.f), W.Color, false, WI);   // a jet of flame
+		else Q3Fx::Tracer(GetWorld(), Mz, From + Fwd * 125.f, W.Color, false, WI);                                                                           // sparks off the chain
+	}
 }
 
 void AQ3Player::Explode(const FVector& At, int32 WI, AActor* Direct)
