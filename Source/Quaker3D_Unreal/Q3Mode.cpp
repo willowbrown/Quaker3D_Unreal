@@ -4,6 +4,9 @@
 #include "Q3Hud.h"
 #include "Q3Controller.h"
 #include "Engine/World.h"
+#include "Engine/Engine.h"
+
+bool Q3Dedicated() { static const bool B = FParse::Param(FCommandLine::Get(), TEXT("dedicated")); return B; }
 
 AQ3Mode::AQ3Mode()
 {
@@ -16,6 +19,7 @@ AQ3Mode::AQ3Mode()
 void AQ3Mode::InitGame(const FString& Map, const FString& Options, FString& Err)
 {
 	Super::InitGame(Map, Options, Err);
+	if (Q3Dedicated() && GEngine) { GEngine->bUseFixedFrameRate = true; GEngine->FixedFrameRate = 30.f; }       // a server does not need to spin flat out
 	FActorSpawnParameters SP; SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	Director = GetWorld()->SpawnActor<AQ3GameMode>(FVector::ZeroVector, FRotator::ZeroRotator, SP);
 	if (Director) Director->Init(Options);
@@ -28,7 +32,11 @@ void AQ3Mode::HandleStartingNewPlayer_Implementation(APlayerController* NewPlaye
 	Super::HandleStartingNewPlayer_Implementation(NewPlayer);
 }
 
-void AQ3Mode::RestartPlayer(AController* NewPlayer) { Super::RestartPlayer(NewPlayer); }
+void AQ3Mode::RestartPlayer(AController* NewPlayer)
+{
+	if (Q3Dedicated() && NewPlayer && NewPlayer->IsLocalController()) return;                   // the dedicated host has no player of its own
+	Super::RestartPlayer(NewPlayer);
+}
 
 void AQ3Mode::PostLogin(APlayerController* NewPlayer)
 {

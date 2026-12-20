@@ -3,6 +3,9 @@
 #include "GameFramework/GameModeBase.h"
 #include "Q3Mode.generated.h"
 
+// true when started with -dedicated: a server with no local player, no window and no sound
+bool Q3Dedicated();
+
 // The thin Unreal game mode (it only exists on the server / single player). All of the game's rules live in AQ3GameMode, the replicated director.
 UCLASS()
 class AQ3Mode : public AGameModeBase

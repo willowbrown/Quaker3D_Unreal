@@ -1,4 +1,5 @@
 #include "Q3Sfx.h"
+#include "Q3Mode.h"
 #include "Sound/SoundWaveProcedural.h"
 #include "Components/AudioComponent.h"
 #include "Kismet/GameplayStatics.h"
@@ -90,7 +91,7 @@ namespace
 	// Pan -1..1, Dark 0..1 (how much high end the distance has taken away)
 	void Emit(UWorld* W, int32 Id, float Vol, float Pan = 0.f, float Dark = 0.f)
 	{
-		if (!W || Id < 0 || IsRunningDedicatedServer()) return;
+		if (!W || Id < 0 || IsRunningDedicatedServer() || Q3Dedicated()) return;
 		if (GClips.Num() == 0) Build();
 		if (Id >= Q3Sfx::Count) return;
 		const float V = FMath::Clamp(Vol * Q3Sfx::Effects * Q3Sfx::Master, 0.f, 1.f);
@@ -182,7 +183,7 @@ void Q3Sfx::LocalPlay(UWorld* W, int32 Id, const FVector& At, float Vol)
 
 void Q3Sfx::MusicTick(UWorld* W, int32 Mode)
 {
-	if (!W || IsRunningDedicatedServer()) return;
+	if (!W || IsRunningDedicatedServer() || Q3Dedicated()) return;
 	const float Vol = FMath::Clamp(Master * Music, 0.f, 1.f);
 	UAudioComponent* Cur = GMusicComp.Get();
 	if (Cur && GMusicMode == Mode && Cur->IsPlaying()) { Cur->SetVolumeMultiplier(Vol); return; }
