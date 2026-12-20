@@ -49,6 +49,9 @@ Red against Blue on the outdoor Open Field: capture the enemy flag. There are ni
 
 Start it from the main menu (**Team Battle - Open Field**), as a multiplayer host (`-host=team`, or the dedicated server shortcut), or join one over the network.
 
+## Platforms
+This Unreal port is Windows only: there is no Android, Mac or Linux build of it. The Android tablet and phone version is the original Unity game, `Quaker3D-android.apk` on the release page of github.com/willowbrown/Quaker3D. The Unreal editor on this machine has an Android file-server plugin setting, but the project has not been set up for Android packaging, so nothing here has been built or run on Android.
+
 ## Test flags
 `-level=N` (1-24), `-nomenu`, `-menu=options|levels|pause|multi`, `-difficulty=0|1|2`, `-god`, `-giveall`, `-weapon=N` (0-9), `-autofire`, `-stairbot` (+ `-link=N`, `-upview`), `-shot=SECONDS` (+ `-shotfile=PATH`; screenshot, then quits), `-showcase`, `-freeze`, `-map=N`, `-savetest`, `-team=CLASS` (+ `-tmtest`, `-fieldview`).
 Network tests: start the host with `UnrealEditor.exe Quaker3D_Unreal.uproject /Engine/Maps/Entry?listen -game -host=coop|pvp|team [-level=N] [-cls=N]` and a second copy with `-join=127.0.0.1`. `-netlog` prints what each machine sees, `-pvptest` puts the two players face to face.
