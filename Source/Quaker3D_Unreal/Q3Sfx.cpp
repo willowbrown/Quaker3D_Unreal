@@ -88,6 +88,18 @@ namespace
 		case 26: C = Gen(.55f, [Dv](float t) { const float E = Ex(t, 5.f); return (Sn(523.f * Dv, t) + .4f * Sn(784.f, t) * (t > .08f ? 1.f : 0.f)) * E * .35f + Sn(1046.f, t) * Ex(t, 9) * .12f; }); Room(C, .3f, .3f); break;   // health: soft rising chime
 		case 27: { FNoise N(Sd, .6f); C = Gen(.2f, [N, Dv](float t) mutable { const float B = t > .07f ? (t - .07f) : -1.f; return N.Hp() * Ex(t, 120) * .4f + Sn(330.f * Dv, t) * Ex(t, 70) * .3f + (B >= 0.f ? N.Hp() * Ex(B, 130) * .45f + Sn(480.f, t) * Ex(B, 80) * .25f : 0.f); }); Room(C, .2f, .12f); break; }   // ammo: metal clack
 		case 28: { FNoise N(Sd, .5f); C = Gen(.7f, [N, Dv](float t) mutable { return (Sn(310.f * Dv, t) + .7f * Sn(497.f, t) + .5f * Sn(803.f, t) + .35f * Sn(1291.f, t)) * Ex(t, 6.f) * .22f + N.Hp() * Ex(t, 70) * .35f; }); Room(C, .4f, .4f); break; }   // armour: heavy metal clank
+		case 29: { FNoise N(Sd, .4f), M(Sd + 9, .06f); FRandomStream Rr(Sd); const float B1 = Rr.FRandRange(.1f, .3f), B2 = Rr.FRandRange(.55f, .8f), B3 = Rr.FRandRange(1.0f, 1.25f);
+			C = Gen(1.7f, [N, M, B1, B2, B3, Dv](float t) mutable { auto Bump = [t](float c, float w) { const float x = (t - c) / w; return FMath::Exp(-x * x); }; const float Env = Bump(B1 + .12f, .12f) * .9f + Bump(B2 + .1f, .1f) * .7f + Bump(B3 + .12f, .14f); return (N.Hp() * 1.6f + M() * 1.2f * (.5f + .5f * Sn(7.f * Dv, t))) * Env * .5f; });
+			Room(C, .6f, 1.2f); break; }                                                                                                      // whisper: breathy syllables
+		case 30: { FNoise N(Sd, .2f); C = Gen(1.5f, [N, Dv](float t) mutable { const float Slip = FMath::Max(0.f, Sn(9.f + 5.f * Sn(1.1f, t), t)); const float F = (260.f + 140.f * Sn(.9f, t) + 180.f * N()) * Dv; const float Env = FMath::Sin(PI * FMath::Min(1.f, t / 1.5f)); return (Saw(F, t) * .4f + Saw(F * 1.505f, t) * .25f + N.Hp() * .2f) * Slip * Env * .35f; }); Room(C, .5f, 1.f); break; }   // creaking wood or hinge
+		case 31: { FNoise N(Sd, .9f); FRandomStream Rr(Sd + 4); TArray<float> Tm; float At = .05f; for (int32 k = 0; k < 9; k++) { Tm.Add(At); At += Rr.FRandRange(.06f, .22f); }
+			C = Gen(1.9f, [N, Tm, Dv](float t) mutable { float S = 0.f; for (int32 k = 0; k < Tm.Num(); k++) { const float u = t - Tm[k]; if (u < 0.f || u > .5f) continue; const float Pf = (1.f + (k % 3) * .17f) * Dv; S += (Sn(2100.f * Pf, t) + .7f * Sn(3330.f * Pf, t) + .5f * Sn(4870.f * Pf, t) + .3f * Sn(6210.f * Pf, t)) * Ex(u, 22.f + k * 2.f) * .18f + N.Hp() * Ex(u, 120.f) * .2f; } return S; });
+			Room(C, .55f, .9f); break; }                                                                                                      // rattling chains
+		case 32: { FNoise N(Sd, .08f); C = Gen(3.2f, [N, Dv](float t) mutable { const float E = FMath::Sin(PI * t / 3.2f); const float F0 = (88.f - 18.f * t / 3.2f + 4.f * Sn(5.f, t)) * Dv; float V = 0.f; for (int32 k = 1; k <= 14; k++) { const float Fk = F0 * k; const float Wt = FMath::Exp(-FMath::Square((Fk - 650.f) / 220.f)) + .6f * FMath::Exp(-FMath::Square((Fk - 1050.f) / 280.f)); V += Sn(Fk, t) * Wt / FMath::Sqrt((float)k); } return (V * .5f + N() * 2.f * Sn(.6f, t)) * E * E * .22f; }); Room(C, .6f, 1.6f); break; }   // a long ghostly moan
+		case 33: { FNoise N(Sd, .85f); FRandomStream Rr(Sd + 11); const float S0 = Rr.FRandRange(.05f, .15f); C = Gen(1.3f, [N, S0, Dv](float t) mutable { float Env = 0.f; for (int32 k = 0; k < 4; k++) { const float c = S0 + k * .27f, w = .09f + .02f * k; const float x = (t - c) / w; Env += FMath::Exp(-x * x); } const float Gate = .5f + .5f * Sn(37.f * Dv, t) * Sn(53.f, t); return N.Hp() * Env * (.4f + .6f * Gate) * .5f; }); Room(C, .3f, .5f); break; }   // fingernails scraping stone
+		case 34: { FNoise N(Sd, .05f); C = Gen(1.1f, [N, Dv](float t) mutable { const float A = Sn(Sweep(75.f, 32.f, t, .35f) * Dv, t) * Ex(t, 6.f); const float u = t - .33f; const float B = u > 0.f ? Sn(Sweep(60.f, 30.f, u, .3f) * Dv, t) * Ex(u, 8.f) * .6f : 0.f; return (A + B) * .9f + N() * 7.f * Ex(t, 9.f) * .3f; }); Room(C, .8f, 1.5f); break; }   // a far-off heavy door
+		case 35: { FNoise N(Sd, .06f); C = Gen(.8f, [N, Dv](float t) mutable { const float u = t - .3f; return Sn(Sweep(70.f, 38.f, t, .12f) * Dv, t) * Ex(t, 14.f) * .9f + (u > 0.f ? Sn(Sweep(60.f, 34.f, u, .1f) * Dv, t) * Ex(u, 16.f) * .6f : 0.f) + N() * 4.f * Ex(t, 30.f) * .2f; }); break; }   // heartbeat (low health)
+		case 36: { FNoise N(Sd, .1f); C = Gen(3.6f, [N, Dv](float t) mutable { const float K = t / 3.6f; const float F = (330.f + 230.f * Sn(.28f, t) * FMath::Sin(PI * K) + 110.f * K) * Dv; const float Env = FMath::Sin(PI * K); const float Vib = 1.f + .012f * Sn(5.5f, t); float V = 0.f; for (int32 k = 1; k <= 6; k++) V += Sn(F * Vib * k, t) / (k * k * .6f + 1.f); return (V * .5f + N() * .6f) * Env * Env * .25f; }); Room(C, .8f, 2.f); break; }   // a distant howl
 		default: { FNoise N(Sd, 1.f); C = Gen(.25f, [N, Dv](float t) mutable { return N.Hp() * Ex(t, 140) * .35f + Sn(Sweep(2600.f, 1000.f, t, .2f) * Dv, t) * Ex(t, 17) * .3f; }); Room(C, .4f, .2f); break; }                                 // ricochet
 		}
 		return C;
@@ -129,7 +141,7 @@ namespace
 
 	// ---------------------------------------------------------------- music and ambience: procedural loops
 	struct FLoop { TArray<int16> Pcm; TWeakObjectPtr<UAudioComponent> Comp; int32 Mode = -2; };
-	FLoop GMusic[2], GAmb[2];
+	FLoop GMusic[3], GAmb[2];
 
 	TArray<int16> ToStereo(const TArray<float>& E, float Level)
 	{
@@ -187,6 +199,51 @@ namespace
 		}
 		TArray<float> E = M; const int32 D1 = (int32)(.43f * Rate), D2 = (int32)(.77f * Rate);
 		for (int32 i = 0; i < N; i++) { if (i >= D1) E[i] += M[i - D1] * .3f; if (i >= D2) E[i] += M[i - D2] * .18f; }
+		return ToStereo(E, .85f);
+	}
+
+	// the single-player track: a cluster of semitone-apart drones, glassy beating tones, ghost choirs, a detuned music box, and a reversed swell that ends in a thud
+	TArray<int16> MakeEerie(bool)
+	{
+		const float Dur = 56.f; const int32 N = (int32)(Dur * Rate);
+		TArray<float> M; M.SetNumZeroed(N); FRandomStream R(909);
+		static const float Ch[4][4] = { { 55.f, 82.41f, 116.54f, 130.81f }, { 43.65f, 87.31f, 138.59f, 146.83f }, { 36.71f, 73.42f, 110.f, 116.54f }, { 41.2f, 61.74f, 87.31f, 116.54f } };      // A and B-flat, F with D-flat and D, D with A and B-flat, E with F and B-flat
+		static const float WS[3] = { 4.f, 22.f, 40.f }, WL[3] = { 8.f, 9.f, 9.f }, WA[3] = { 233.08f, 277.18f, 207.65f }, WB[3] = { 246.94f, 293.66f, 220.f };                           // ghost choirs, a semitone apart
+		static const float Mb[8] = { 880.f, 783.99f, 698.46f, 659.25f, 622.25f, 587.33f, 523.25f, 466.16f };                                                                               // music box: a falling line
+		const float ChordLen = Dur / 4.f; float LpA = 0.f; FNoise Br(R.RandRange(1, 9999), .004f);
+		for (int32 i = 0; i < N; i++)
+		{
+			const float t = i / (float)Rate; float S = 0.f;
+			const int32 Ci = (int32)(t / ChordLen) % 4, Cn = (Ci + 1) % 4; const float Ct = FMath::Fmod(t, ChordLen);
+			const float X = FMath::Clamp((Ct - (ChordLen - 3.f)) / 3.f, 0.f, 1.f), Xs = X * X * (3.f - 2.f * X);
+			const float Cut = .012f + .01f * (1.f + Sn(.045f, t));
+			float Pad = 0.f; for (int32 k = 0; k < 4; k++) Pad += (Saw(Ch[Ci][k] * 1.004f, t) + Saw(Ch[Ci][k] * .996f, t)) * (1.f - Xs) + (Saw(Ch[Cn][k] * 1.004f, t) + Saw(Ch[Cn][k] * .996f, t)) * Xs;
+			LpA += Cut * (Pad - LpA); S += LpA * .3f * (.75f + .25f * Sn(.2f, t));
+			const float Root = Ch[Ci][0] * (1.f - Xs) + Ch[Cn][0] * Xs; S += Sn(Root, t) * (.2f + .08f * Sn(.07f, t));
+			const float Sh = FMath::Pow(.5f + .5f * Sn(.05f, t + 3.f), 3.f); S += (Sn(2093.f, t) + Sn(2217.f + 3.f * Sn(.2f, t), t)) * Sh * .018f;      // two glassy tones beating against each other
+			S += Br() * 40.f * (.5f + .5f * Sn(.16f, t)) * .05f;                                                                                         // breathing
+			const float Rp = FMath::Fmod(t + 6.f, 14.f);
+			if (Rp > 10.f) { const float u = (Rp - 10.f) / 4.f; S += (R.FRand() * 2.f - 1.f) * u * u * u * .1f; }                                       // reversed swell ...
+			else if (Rp < 1.6f) S += Sn(Sweep(58.f, 28.f, Rp, .6f), Rp) * Ex(Rp, 3.2f) * .5f;                                                           // ... into a thud
+			for (int32 w = 0; w < 3; w++) if (t >= WS[w] && t < WS[w] + WL[w])
+			{
+				const float u = (t - WS[w]) / WL[w], E = FMath::Sin(PI * u), Vb = 1.f + .006f * Sn(5.2f, t);
+				for (int32 v = 0; v < 2; v++)
+				{
+					const float F0 = (v ? WB[w] : WA[w]) * Vb; float V = 0.f;
+					for (int32 k = 1; k <= 8; k++) { const float Fk = F0 * k; V += Sn(Fk, t) * (FMath::Exp(-FMath::Square((Fk - 800.f) / 260.f)) + .5f * FMath::Exp(-FMath::Square((Fk - 1250.f) / 300.f))) / k; }
+					S += V * E * E * .14f;
+				}
+			}
+			if ((t >= 10.f && t < 24.f) || (t >= 34.f && t < 50.f))
+			{
+				const int32 Ni = (int32)(t / 1.6f); const float Nt = FMath::Fmod(t, 1.6f); FRandomStream Nr(Ni * 7 + 3);
+				if (Nr.FRand() < .75f) { const float F = Mb[Nr.RandRange(0, 7)] * (1.f + .012f * Sn(.35f, t)) * (Nr.FRand() < .2f ? 1.0595f : 1.f); S += (Sn(F, t) + .35f * Sn(F * 2.76f, t) * Ex(Nt, 8.f) + .2f * Sn(F * 5.4f, t) * Ex(Nt, 12.f)) * Ex(Nt, 2.4f) * FMath::Min(1.f, Nt * 200.f) * .09f; }     // detuned, with a wrong note now and then
+			}
+			M[i] = S;
+		}
+		TArray<float> E = M; const int32 D1 = (int32)(.61f * Rate), D2 = (int32)(1.13f * Rate), D3 = (int32)(2.1f * Rate);
+		for (int32 i = 0; i < N; i++) { if (i >= D1) E[i] += M[i - D1] * .34f; if (i >= D2) E[i] += M[i - D2] * .22f; if (i >= D3) E[i] += M[i - D3] * .12f; }
 		return ToStereo(E, .85f);
 	}
 
@@ -267,7 +324,7 @@ void Q3Sfx::MusicTick(UWorld* W, int32 Mode)
 {
 	if (!W || IsRunningDedicatedServer() || Q3Dedicated()) return;
 	const float Vol = FMath::Clamp(Master * Music, 0.f, 1.f);
-	for (int32 s = 0; s < 2; s++) LoopTick(W, GMusic[s], MakeMusic, s == 1, Mode == s ? s : -1, Vol);
+	for (int32 s = 0; s < 3; s++) LoopTick(W, GMusic[s], s == 2 ? MakeEerie : MakeMusic, s == 1, Mode == s ? s : -1, Vol);
 }
 
 void Q3Sfx::AmbientTick(UWorld* W, int32 Mode)
@@ -275,6 +332,23 @@ void Q3Sfx::AmbientTick(UWorld* W, int32 Mode)
 	if (!W || IsRunningDedicatedServer() || Q3Dedicated()) return;
 	const float Vol = FMath::Clamp(Master * Effects * .7f, 0.f, 1.f);
 	for (int32 s = 0; s < 2; s++) LoopTick(W, GAmb[s], MakeAmbient, s == 1, Mode == s ? s : -1, Vol);
+}
+
+void Q3Sfx::EerieTick(UWorld* W, bool bActive, bool bSpooky, float Health, bool bDead)
+{
+	if (!W || IsRunningDedicatedServer() || Q3Dedicated()) return;
+	static double NextEerie = 0.0, NextBeat = 0.0; const double Now = FPlatformTime::Seconds(); if (NextEerie == 0.0) NextEerie = Now + 6.0;
+	if (!bActive || bDead) { NextEerie = FMath::Max(NextEerie, Now + 5.0); return; }
+	APlayerController* PC = UGameplayStatics::GetPlayerController(W, 0); if (!PC || !PC->PlayerCameraManager) return;
+	if (Health > 0.f && Health <= 30.f && Now >= NextBeat) { const float K = 1.f - Health / 30.f; NextBeat = Now + FMath::Lerp(1.05f, .6f, K); Emit(W, Heartbeat, .55f + .35f * K); }
+	if (bSpooky && Now >= NextEerie)
+	{
+		NextEerie = Now + FMath::FRandRange(8.0, 22.0);
+		static const int32 Pool[7] = { Whisper, Creak, Chains, Moan, Scratch, Thump, Howl };
+		const FVector Ear = PC->PlayerCameraManager->GetCameraLocation(); const float Ang = FMath::FRandRange(0.f, 2.f * PI), D = FMath::FRandRange(500.f, 1800.f);
+		const int32 Pick = Pool[FMath::RandRange(0, 6)]; UE_LOG(LogTemp, Display, TEXT("Q3 audio: eerie sound %d"), Pick);
+		LocalPlay(W, Pick, Ear + FVector(FMath::Cos(Ang), FMath::Sin(Ang), 0.f) * D, FMath::FRandRange(.55f, 1.f));
+	}
 }
 
 #include "Q3GameMode.h"

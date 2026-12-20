@@ -478,10 +478,11 @@ void AQ3GameMode::Tick(float Dt)
 {
 	Super::Tick(Dt);
 	Q3Sfx::Master = MasterVol; Q3Sfx::Effects = FxVol; Q3Sfx::Music = MusicVol;
-	Q3Sfx::MusicTick(GetWorld(), (Menu == EQ3Menu::None && (GameKind == 1 || GameKind == 2)) ? 1 : 0);
+	Q3Sfx::MusicTick(GetWorld(), Menu != EQ3Menu::None ? 0 : (GameKind == 1 || GameKind == 2) ? 1 : 2);      // menus: dark, team and deathmatch: battle, single player and co-op: eerie
 	Q3Sfx::AmbientTick(GetWorld(), Menu == EQ3Menu::None ? (GameKind == 2 ? 1 : 0) : -1);
 	LanTick();
 	AQ3Player* LocalP = Cast<AQ3Player>(UGameplayStatics::GetPlayerPawn(this, 0));
+	Q3Sfx::EerieTick(GetWorld(), Menu == EQ3Menu::None, GameKind == 0 && !IsNetGame(), LocalP ? LocalP->Health : 100.f, LocalP && LocalP->bDead);
 	{ // test flags: -map=N sets the automap mode; -savetest saves at 3 s, walks away, loads at 5 s and logs the result
 		static bool bInit = false; static int32 St = 0; static FVector P0;
 		if (!bInit) { bInit = true; int32 M; if (FParse::Value(FCommandLine::Get(), TEXT("map="), M)) MapMode = M; }
