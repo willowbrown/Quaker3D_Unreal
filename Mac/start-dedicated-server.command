@@ -9,7 +9,8 @@ for APP in "${Q3_APP:-}" "$HERE/Quaker3D_Unreal.app" "$HOME/Quaker3D_Unreal_Buil
   [ -n "$APP" ] && [ -d "$APP" ] && break; APP=""
 done
 [ -n "$APP" ] || { echo "Quaker3D_Unreal.app not found. Build it first with Mac/build-mac.sh, or set Q3_APP to its path."; exit 1; }
-BIN="$APP/Contents/MacOS/Quaker3D_Unreal"
+BIN="$(ls "$APP"/Contents/MacOS/Quaker3D_Unreal* 2>/dev/null | head -1)"   # UE names it Quaker3D_Unreal-Mac-Shipping
+[ -x "$BIN" ] || { echo "No game program inside $APP"; exit 1; }
 xattr -dr com.apple.quarantine "$APP" 2>/dev/null
 LOG="$HOME/Quaker3D_dedicated_server.log"
 pkill -f "Quaker3D_Unreal.*-dedicated" 2>/dev/null; sleep 1
