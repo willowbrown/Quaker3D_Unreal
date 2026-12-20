@@ -19,11 +19,24 @@ echo
 echo "Done. The game is in: $OUT/Mac/Quaker3D_Unreal.app"
 echo "Start a server with:  bash \"$HERE/Mac/start-dedicated-server.command\" coop"
 
-# Zip the app for sharing (ditto keeps the app's permissions and signatures intact).
+# Put the game and the dedicated-server scripts together in one folder and zip it for sharing.
 APP="$OUT/Mac/Quaker3D_Unreal.app"
 if [ -d "$APP" ]; then
+  PKG="$OUT/Quaker3D_Unreal-mac"; rm -rf "$PKG"; mkdir -p "$PKG"
+  ditto "$APP" "$PKG/Quaker3D_Unreal.app"                       # ditto keeps permissions and signatures intact
+  cp "$HERE/Mac/start-dedicated-server.command" "$PKG/Start Dedicated Server.command"
+  cp "$HERE/Mac/stop-dedicated-server.command" "$PKG/Stop Dedicated Server.command"
+  chmod +x "$PKG"/*.command
+  cat > "$PKG/READ ME.txt" <<'TXT'
+Quaker 3D (Unreal) for Mac
+Play: right-click Quaker3D_Unreal.app and choose Open (the first time only; the app is not signed by Apple).
+Dedicated server: right-click "Start Dedicated Server.command" and choose Open. It runs the game with no window, sound or player of its own.
+It starts a co-op game. To run deathmatch or Team Battle, open Terminal, drag the .command file in, add a space and type pvp or team, then press Return.
+Players join from Multiplayer in the game, from the LAN list, or by typing this Mac's address. The game uses port 7777 (UDP).
+Stop it with "Stop Dedicated Server.command".
+TXT
   ZIP="$OUT/Quaker3D_Unreal-mac.zip"; rm -f "$ZIP"
-  ditto -c -k --sequesterRsrc --keepParent "$APP" "$ZIP"
+  ditto -c -k --sequesterRsrc --keepParent "$PKG" "$ZIP"
   echo "Zipped for download: $ZIP"
   echo "To add it to the website's release (needs the GitHub CLI, signed in):"
   echo "  gh release upload unreal-v0.1 \"$ZIP\" --repo willowbrown/Quaker3D --clobber"
