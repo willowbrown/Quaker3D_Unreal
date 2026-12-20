@@ -308,6 +308,7 @@ void AQ3Player::FireServer()
 	const FQ3Weapon& W = Q3Weapons::Get(Cur);
 	if (Cur != 7 && Ammo[Cur] <= 0)
 	{
+		if (IsLocallyControlled()) Q3Sfx::Play2D(GetWorld(), Q3Sfx::Click, .6f); else ClientSfx(Q3Sfx::Click, .6f);
 		Cool = .25f;
 		for (int32 i = 9; i >= 0; i--) if (bHas[i] && (Ammo[i] > 0 || i == 7)) { Select(i); Cool = .25f; break; }
 		return;
@@ -434,7 +435,7 @@ void AQ3Player::Explode(const FVector& At, int32 WI, AActor* Direct)
 bool AQ3Player::GiveItem(TCHAR C)
 {
 	const bool Ok = GiveItemInner(C);
-	if (Ok) { if (IsLocallyControlled()) Q3Sfx::Play2D(GetWorld(), Q3Sfx::Pickup, .7f); else ClientSfx(Q3Sfx::Pickup, .7f); }
+	if (Ok) { const int32 Snd = C == TEXT('H') ? Q3Sfx::PickHealth : C == TEXT('A') ? Q3Sfx::PickAmmo : (C >= TEXT('a') && C <= TEXT('f')) ? Q3Sfx::PickArmor : Q3Sfx::Pickup; if (IsLocallyControlled()) Q3Sfx::Play2D(GetWorld(), Snd, .7f); else ClientSfx(Snd, .7f); }
 	return Ok;
 }
 
@@ -536,5 +537,17 @@ void AQ3Player::Select(int32 I)
 {
 	if (I < 0 || I >= 10 || !bHas[I] || I == Cur) return;
 	Cur = I; Cool = FMath::Max(Cool, .15f); OnRep_Cur();
+	if (IsLocallyControlled() && GetWorld() && GetWorld()->GetTimeSeconds() > 2.f) Q3Sfx::Play2D(GetWorld(), Q3Sfx::Switch, .5f);
 	if (!HasAuthority()) ServerSelect(I);
+}
+
+void AQ3Player::Landed(const FHitResult& Hit)
+{
+	Super::Landed(Hit);
+	if (GetWorld() && GetWorld()->GetTimeSeconds() > 2.f && !bDead) { if (IsLocallyControlled()) Q3Sfx::Play2D(GetWorld(), Q3Sfx::Land, .5f); else Q3Sfx::LocalPlay(GetWorld(), Q3Sfx::Land, GetActorLocation(), .5f); }
+}
+void AQ3Player::OnJumped_Implementation()
+{
+	Super::OnJumped_Implementation();
+	if (IsLocallyControlled()) Q3Sfx::Play2D(GetWorld(), Q3Sfx::Jump, .45f); else Q3Sfx::LocalPlay(GetWorld(), Q3Sfx::Jump, GetActorLocation(), .45f);
 }

@@ -508,7 +508,7 @@ float AQ3Enemy::TakeDamage(float Dmg, const FDamageEvent& Ev, AController* By, A
 {
 	if (bDead || Dmg <= 0.f) return 0.f;
 	Health -= Dmg; bAware = true;
-	{ const float Tn = GetWorld()->GetTimeSeconds(); if (Tn >= NextPain && Health > 0.f) { NextPain = Tn + .35f; Q3Sfx::Play(GetWorld(), Type == EQ3Type::Hound ? Q3Sfx::Snarl : Type == EQ3Type::Floater ? Q3Sfx::Screech : Q3Sfx::Pain, GetActorLocation(), .55f); } }
+	{ const float Tn = GetWorld()->GetTimeSeconds(); if (Tn >= NextPain && Health > 0.f) { NextPain = Tn + .25f; Q3Sfx::Play(GetWorld(), Q3Sfx::HitFlesh, GetActorLocation(), .5f); Q3Sfx::Play(GetWorld(), Type == EQ3Type::Hound ? Q3Sfx::Snarl : Type == EQ3Type::Floater ? Q3Sfx::Screech : Q3Sfx::Pain, GetActorLocation(), .55f); } }
 	Flash(true); FlashT = .1f;
 	Q3Fx::Blood(GetWorld(), GetActorLocation(), (GetActorLocation() - (Causer ? Causer->GetActorLocation() : GetActorLocation() - FVector::UpVector)).GetSafeNormal(), FMath::Clamp(FMath::RoundToInt(Dmg / 6.f), 2, 14), 450.f);
 	if (Health <= 0.f) Die();

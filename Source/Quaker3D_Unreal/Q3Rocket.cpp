@@ -27,6 +27,7 @@ AQ3Rocket::AQ3Rocket()
 void AQ3Rocket::Tick(float Dt)
 {
 	Super::Tick(Dt);
+	if (TrailAge == 0.f) Q3Sfx::LocalPlay(GetWorld(), Q3Sfx::Whoosh, GetActorLocation(), .5f);
 	if (!bModel)                                                                                // a missile, not a ball: body, red nose, tail fins and a burning exhaust
 	{
 		bModel = true;
