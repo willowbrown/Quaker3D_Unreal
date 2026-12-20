@@ -18,3 +18,13 @@ OUT="${OUT_DIR:-$HOME/Quaker3D_Unreal_Build}"
 echo
 echo "Done. The game is in: $OUT/Mac/Quaker3D_Unreal.app"
 echo "Start a server with:  bash \"$HERE/Mac/start-dedicated-server.command\" coop"
+
+# Zip the app for sharing (ditto keeps the app's permissions and signatures intact).
+APP="$OUT/Mac/Quaker3D_Unreal.app"
+if [ -d "$APP" ]; then
+  ZIP="$OUT/Quaker3D_Unreal-mac.zip"; rm -f "$ZIP"
+  ditto -c -k --sequesterRsrc --keepParent "$APP" "$ZIP"
+  echo "Zipped for download: $ZIP"
+  echo "To add it to the website's release (needs the GitHub CLI, signed in):"
+  echo "  gh release upload unreal-v0.1 \"$ZIP\" --repo willowbrown/Quaker3D --clobber"
+fi
