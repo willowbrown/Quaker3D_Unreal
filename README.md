@@ -26,9 +26,28 @@ Game controller (Xbox): left stick move, right stick look, RT fire, LT zoom / cl
 - 24 seeded procedural levels with an upper floor, solid-step staircases and ramps; 10 weapons (rocket jump included); pickups and drops; automap; one save slot; auto aim (people only, strength in Options).
 - Six creature types (grunt, hound, floater, soldier, undead with a minigun, bosses), blood, gibs and corpses, six armor tiers, sit and prone. Menus and HUD are drawn in code: glass panels, bevelled buttons, embers, vignette, health and armour bars, an ammo panel with weapon slots and an outlined crosshair. Soldiers (bots and other players) share one detailed body model. The dungeon has brick walls, flagstone floors and beams, the Open Field has a volumetric-cloud sky, haze, pine forest, hills and brick buildings, and every weapon has its own muzzle flash, tracer, casings and explosion.
 - **Sound and music**, all synthesised at start-up: three variants of every effect with random pitch and stereo pan, a room reverb, distance low-pass and a different voice for each enemy type (growl, snarl, screech, pain). Players have footsteps, jump and landing, a dry-fire click and weapon-switch sounds; pickups differ for health, ammo and armour; rockets whoosh and bullets ricochet. Two music tracks (dark dungeon theme, faster battle theme for deathmatch and Team Battle) and a dungeon or outdoor ambient bed loop in the background. Options has master, effects and music volume sliders.
-- **Team Battle - Open Field:** Red against Blue, nine classes, capture the enemy flag, bots fill every class nobody plays.
+- **Team Battle - Open Field:** Red against Blue, nine classes, capture the enemy flag, bots fill every class nobody plays (see Team Battle below).
 - **Dedicated server (Windows):** the installer adds Start menu shortcuts that run the game with `-dedicated -nullrhi -nosound`, a host with no window, sound or player of its own (co-op, deathmatch or Team Battle). It is the normal game program in a headless mode, not a separate Unreal server build, because the Epic Launcher engine cannot build server targets. Only Windows is supported. The game uses a fixed network version, so a client and server built with different Unreal versions do not refuse each other on the engine-version check; the replication itself is still the engine's, so keep the same engine version on every machine.
 - **Multiplayer** (Unreal listen server, up to any number of players the machine can handle): co-op on the dungeon levels, deathmatch (first to 15 frags) and Team Battle with several people. Host from the Multiplayer menu, join by typing the host's IP address, or pick a game from the LAN list (UDP broadcast on port 7778; the game itself uses port 7777). There is no internet listing: for play across the internet, the host gives out their own address and forwards UDP 7777.
+
+## Team Battle
+Red against Blue on the outdoor Open Field: capture the enemy flag. There are nine classes. Each team always fields all nine: a bot plays every class that no person has taken, and steps aside when a person takes it, so a full match is 18 fighters.
+- **Rules:** carry the enemy flag to your own base to score, but only while your own flag is at home. A carrier who dies drops the flag; a teammate touching your dropped flag sends it home, and it returns by itself after 20 seconds. First team to **3 captures** wins, or whoever leads after **10 minutes** (a tie is a draw). Friendly fire is off. These numbers are fixed; unlike the Unity version there are no host settings for them yet.
+- **Classes** (press **C** to pick one, or to switch team; the new class applies when you respawn):
+
+| Class | HP | Speed | Weapons and special |
+|---|---|---|---|
+| Runner | 85 | 1.35 | Pistol, shotgun. Double jump. |
+| Trooper | 125 | 0.95 | Pistol, shotgun, rocket launcher. Kevlar vest. |
+| Burner | 110 | 1.05 | Pistol, flamethrower. |
+| Bomber | 110 | 1.0 | Pistol, rockets with a bigger blast. |
+| Tank | 220 | 0.7 | Pistol, shotgun, minigun. Combat armor. |
+| Builder | 120 | 1.0 | Pistol, shotgun, chainsaw. Leather vest. Refills ammo of nearby teammates. |
+| Healer | 110 | 1.05 | Pistol, plasma rifle. Heals nearby teammates. |
+| Marksman | 80 | 1.0 | Pistol, railgun. Hold right mouse to zoom. |
+| Infiltrator | 90 | 1.15 | Pistol, machine gun. Left Ctrl turns you invisible to the enemy (toggle). |
+
+Start it from the main menu (**Team Battle - Open Field**), as a multiplayer host (`-host=team`, or the dedicated server shortcut), or join one over the network.
 
 ## Test flags
 `-level=N` (1-24), `-nomenu`, `-menu=options|levels|pause|multi`, `-difficulty=0|1|2`, `-god`, `-giveall`, `-weapon=N` (0-9), `-autofire`, `-stairbot` (+ `-link=N`, `-upview`), `-shot=SECONDS` (+ `-shotfile=PATH`; screenshot, then quits), `-showcase`, `-freeze`, `-map=N`, `-savetest`, `-team=CLASS` (+ `-tmtest`, `-fieldview`).
