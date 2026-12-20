@@ -10,6 +10,13 @@ Close the editor first (Live Coding blocks command-line builds), then:
 ## Run
     UnrealEditor.exe Quaker3D_Unreal.uproject -game -windowed -ResX=1280 -ResY=720
 
+## Package for Windows
+The editor must be closed. Delete the output folder first, then cook and package a Shipping build (a few minutes):
+
+    "C:\Users\<you>\Epic Games\UE_5.9\Engine\Build\BatchFiles\RunUAT.bat" BuildCookRun -project="<this folder>\Quaker3D_Unreal.uproject" -noP4 -platform=Win64 -clientconfig=Shipping -build -cook -stage -pak -package -archive -archivedirectory="<output folder>" -map=/Engine/Maps/Entry -utf8output
+
+The game is `<output folder>\Windows\Quaker3D_Unreal.exe`. `Installer/make-installer.ps1` (needs Inno Setup) wraps it into `Quaker3D_Unreal-Setup.zip` in `%TEMP%\q3dU_zip`, with Start menu shortcuts for the game and the dedicated servers. A Shipping build writes no log, so check it with screenshots (`-shot`) or the editor build and `-netlog`.
+
 ## Controls
 WASD move, mouse look, Shift run, Space jump, LMB fire, 1-0 / wheel / Q,E weapons, Z sit, X lie prone, M automap, F5 / F9 save and load (single player), R restart after death, N next level when clear, Tab scoreboard (network games), Esc pause menu.
 Team Battle: C changes class, right mouse zooms (Marksman) or cloaks (Infiltrator), left Ctrl toggles the cloak.
@@ -17,9 +24,10 @@ Game controller (Xbox): left stick move, right stick look, RT fire, LT zoom / cl
 
 ## What is in it
 - 24 seeded procedural levels with an upper floor, solid-step staircases and ramps; 10 weapons (rocket jump included); pickups and drops; automap; one save slot; auto aim (people only, strength in Options).
-- Six creature types (grunt, hound, floater, soldier, undead with a minigun, bosses), blood, gibs and corpses, six armor tiers, sound effects, sit and prone.
+- Six creature types (grunt, hound, floater, soldier, undead with a minigun, bosses), blood, gibs and corpses, six armor tiers, sit and prone. Menus and HUD are drawn in code: glass panels, bevelled buttons, embers, vignette, health and armour bars, an ammo panel with weapon slots and an outlined crosshair. Soldiers (bots and other players) share one detailed body model. The dungeon has brick walls, flagstone floors and beams, the Open Field has a volumetric-cloud sky, haze, pine forest, hills and brick buildings, and every weapon has its own muzzle flash, tracer, casings and explosion.
+- **Sound and music**, all synthesised at start-up: three variants of every effect with random pitch and stereo pan, a room reverb, distance low-pass and a different voice for each enemy type (growl, snarl, screech, pain). Players have footsteps, jump and landing, a dry-fire click and weapon-switch sounds; pickups differ for health, ammo and armour; rockets whoosh and bullets ricochet. Two music tracks (dark dungeon theme, faster battle theme for deathmatch and Team Battle) and a dungeon or outdoor ambient bed loop in the background. Options has master, effects and music volume sliders.
 - **Team Battle - Open Field:** Red against Blue, nine classes, capture the enemy flag, bots fill every class nobody plays.
-- **Dedicated server (Windows):** the installer adds Start menu shortcuts that run the game with `-dedicated -nullrhi -nosound`, a host with no window, sound or player of its own (co-op, deathmatch or Team Battle). It is the normal game program in a headless mode, not a separate Unreal server build, because the Epic Launcher engine cannot build server targets. Only Windows is supported.
+- **Dedicated server (Windows):** the installer adds Start menu shortcuts that run the game with `-dedicated -nullrhi -nosound`, a host with no window, sound or player of its own (co-op, deathmatch or Team Battle). It is the normal game program in a headless mode, not a separate Unreal server build, because the Epic Launcher engine cannot build server targets. Only Windows is supported. The game uses a fixed network version, so a client and server built with different Unreal versions do not refuse each other on the engine-version check; the replication itself is still the engine's, so keep the same engine version on every machine.
 - **Multiplayer** (Unreal listen server, up to any number of players the machine can handle): co-op on the dungeon levels, deathmatch (first to 15 frags) and Team Battle with several people. Host from the Multiplayer menu, join by typing the host's IP address, or pick a game from the LAN list (UDP broadcast on port 7778; the game itself uses port 7777). There is no internet listing: for play across the internet, the host gives out their own address and forwards UDP 7777.
 
 ## Test flags
@@ -27,4 +35,4 @@ Game controller (Xbox): left stick move, right stick look, RT fire, LT zoom / cl
 Network tests: start the host with `UnrealEditor.exe Quaker3D_Unreal.uproject /Engine/Maps/Entry?listen -game -host=coop|pvp|team [-level=N] [-cls=N]` and a second copy with `-join=127.0.0.1`. `-netlog` prints what each machine sees, `-pvptest` puts the two players face to face.
 
 ## Status
-Tested on one PC with two copies of the game (host plus one client over loopback): co-op, deathmatch and Team Battle joins, replicated levels, enemies, pickups, bots and flags, host-versus-client frags and respawns, LAN discovery. Not tested: the game controller (no pad was available), more than two players, a Linux dedicated server, play over a real network or the internet, and mouse clicks in the menus (the menu layout was checked from screenshots only).
+Tested on one PC with two copies of the game (host plus one client over loopback), in the editor and with the packaged Shipping build (a packaged dedicated server and a packaged client): co-op, deathmatch and Team Battle joins, replicated levels, enemies, pickups, bots and flags, host-versus-client frags and respawns, LAN discovery. Not tested: the game controller (no pad was available), more than two players, a Linux dedicated server, the sound mix and music loops by ear (they were only checked for errors and timing), play over a real network or the internet, and mouse clicks in the menus (the menu layout was checked from screenshots only).
