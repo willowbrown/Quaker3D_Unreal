@@ -137,6 +137,7 @@ void AQ3Hud::DrawMenu(AQ3GameMode* GM, APlayerController* PC)
 		Y = H * .2f;
 		Slider(TEXT("Master volume"), X, Y, TW, GM->MasterVol, 0.f, 1.f, FString::Printf(TEXT("%d%%"), FMath::RoundToInt(GM->MasterVol * 100.f))); Y += 56.f * Sc;
 		Slider(TEXT("Effects volume"), X, Y, TW, GM->FxVol, 0.f, 1.f, FString::Printf(TEXT("%d%%"), FMath::RoundToInt(GM->FxVol * 100.f))); Y += 56.f * Sc;
+		Slider(TEXT("Music volume"), X, Y, TW, GM->MusicVol, 0.f, 1.f, FString::Printf(TEXT("%d%%"), FMath::RoundToInt(GM->MusicVol * 100.f))); Y += 56.f * Sc;
 		Slider(TEXT("Mouse sensitivity"), X, Y, TW, GM->Sens, 0.02f, 0.30f, FString::Printf(TEXT("%.2f"), GM->Sens)); Y += 56.f * Sc;
 		Slider(TEXT("Field of view"), X, Y, TW, GM->Fov, 70.f, 120.f, FString::Printf(TEXT("%d"), FMath::RoundToInt(GM->Fov))); Y += 66.f * Sc;
 		if (Button(FString::Printf(TEXT("Invert mouse Y:  %s"), GM->bInvertY ? TEXT("ON") : TEXT("OFF")), BX, Y, BW, BH)) GM->bInvertY = !GM->bInvertY; Y += BH + 14.f * Sc;

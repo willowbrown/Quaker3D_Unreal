@@ -32,7 +32,7 @@ public:
 private:
 	float AtkT = 0.f, DieT = 0.f, FlashT = 0.f, Phase = 0.f, SpeedSm = 0.f, Seed = 0.f;
 	bool bAware = false, bRoared = false;
-	float NextSlam = 0.f, NextBall = 0.f, BallAt = 0.f, RestUntil = 0.f, NextShot = 0.f; int32 BallsLeft = 0, BurstLeft = 0;
+	float NextPain = 0.f, NextSlam = 0.f, NextBall = 0.f, BallAt = 0.f, RestUntil = 0.f, NextShot = 0.f; int32 BallsLeft = 0, BurstLeft = 0;
 	FVector LastPos = FVector::ZeroVector;
 	UPROPERTY() TArray<UStaticMeshComponent*> Parts;
 	TArray<UMaterialInterface*> OrigMats;

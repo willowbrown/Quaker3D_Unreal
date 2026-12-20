@@ -452,7 +452,7 @@ void AQ3Enemy::Tick(float Dt)
 void AQ3Enemy::BossAttacks(AQ3Player* Pl, float D)
 {
 	const float T = GetWorld()->GetTimeSeconds(), Rage = (Health < MaxHealth * .4f) ? .6f : 1.f;
-	if (!bRoared && D < 3400.f) Q3Sfx::Play(GetWorld(), Q3Sfx::Death, GetActorLocation(), 1.f);
+	if (!bRoared && D < 3400.f) Q3Sfx::Play(GetWorld(), Q3Sfx::Growl, GetActorLocation(), 1.f);
 	if (!bRoared && D < 3400.f) { bRoared = true; NextSlam = T + 2.5f; NextBall = T + 1.6f; Q3Fx::Shake(GetWorld(), GetActorLocation(), 8.f); }
 	if (!bRoared) return;
 	if (T >= NextSlam && D < 800.f + Sc * 160.f)                                                           // the ground stomp
@@ -508,6 +508,7 @@ float AQ3Enemy::TakeDamage(float Dmg, const FDamageEvent& Ev, AController* By, A
 {
 	if (bDead || Dmg <= 0.f) return 0.f;
 	Health -= Dmg; bAware = true;
+	{ const float Tn = GetWorld()->GetTimeSeconds(); if (Tn >= NextPain && Health > 0.f) { NextPain = Tn + .35f; Q3Sfx::Play(GetWorld(), Type == EQ3Type::Hound ? Q3Sfx::Snarl : Type == EQ3Type::Floater ? Q3Sfx::Screech : Q3Sfx::Pain, GetActorLocation(), .55f); } }
 	Flash(true); FlashT = .1f;
 	Q3Fx::Blood(GetWorld(), GetActorLocation(), (GetActorLocation() - (Causer ? Causer->GetActorLocation() : GetActorLocation() - FVector::UpVector)).GetSafeNormal(), FMath::Clamp(FMath::RoundToInt(Dmg / 6.f), 2, 14), 450.f);
 	if (Health <= 0.f) Die();
@@ -519,7 +520,8 @@ void AQ3Enemy::Die()
 	bDead = true;
 	if (AQ3GameMode* GM = AQ3GameMode::Get(GetWorld())) GM->EnemyDied();
 	DeathLook();
-	Q3Sfx::Play(GetWorld(), Q3Sfx::Death, GetActorLocation(), bBoss ? 1.f : .8f);
+	Q3Sfx::Play(GetWorld(), Type == EQ3Type::Hound ? Q3Sfx::Snarl : Type == EQ3Type::Floater ? Q3Sfx::Screech : Q3Sfx::Death, GetActorLocation(), bBoss ? 1.f : .8f);
+	if (bBoss || Type == EQ3Type::Grunt) Q3Sfx::Play(GetWorld(), Q3Sfx::Growl, GetActorLocation(), bBoss ? .9f : .45f);
 	Q3Fx::Gibs(GetWorld(), GetActorLocation(), GibColor, bBoss ? Sc * 1.2f : 1.f);
 	GCorpses.RemoveAll([](const TWeakObjectPtr<AQ3Enemy>& E) { return !E.IsValid(); });
 	GCorpses.Add(this);

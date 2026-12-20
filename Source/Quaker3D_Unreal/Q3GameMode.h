@@ -84,7 +84,7 @@ public:
 	// ---- menus and settings (local to each machine)
 	EQ3Menu Menu = EQ3Menu::None, MenuBack = EQ3Menu::Main;
 	double MenuClosedAt = 0.0;
-	float Sens = 0.09f, Fov = 100.f, MasterVol = .8f, FxVol = 1.f, AimStrength = .5f; bool bInvertY = false;
+	float Sens = 0.09f, Fov = 100.f, MasterVol = .8f, FxVol = 1.f, MusicVol = .4f, AimStrength = .5f; bool bInvertY = false;
 	void OpenMenu(EQ3Menu M);
 	void CloseMenu();
 	void OnEscape();

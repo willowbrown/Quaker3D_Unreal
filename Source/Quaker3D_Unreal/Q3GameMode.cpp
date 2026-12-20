@@ -249,6 +249,7 @@ void AQ3GameMode::LoadSettings()
 	GConfig->GetFloat(*Sec, TEXT("Fov"), Fov, GGameUserSettingsIni);
 	GConfig->GetFloat(*Sec, TEXT("Master"), MasterVol, GGameUserSettingsIni);
 	GConfig->GetFloat(*Sec, TEXT("Fx"), FxVol, GGameUserSettingsIni);
+	GConfig->GetFloat(*Sec, TEXT("Music"), MusicVol, GGameUserSettingsIni);
 	GConfig->GetFloat(*Sec, TEXT("Aim"), AimStrength, GGameUserSettingsIni);
 	GConfig->GetBool(*Sec, TEXT("InvertY"), bInvertY, GGameUserSettingsIni);
 	GConfig->GetInt(*Sec, TEXT("Difficulty"), Difficulty, GGameUserSettingsIni);
@@ -262,6 +263,7 @@ void AQ3GameMode::SaveSettings() const
 	GConfig->SetFloat(*Sec, TEXT("Fov"), Fov, GGameUserSettingsIni);
 	GConfig->SetFloat(*Sec, TEXT("Master"), MasterVol, GGameUserSettingsIni);
 	GConfig->SetFloat(*Sec, TEXT("Fx"), FxVol, GGameUserSettingsIni);
+	GConfig->SetFloat(*Sec, TEXT("Music"), MusicVol, GGameUserSettingsIni);
 	GConfig->SetFloat(*Sec, TEXT("Aim"), AimStrength, GGameUserSettingsIni);
 	GConfig->SetBool(*Sec, TEXT("InvertY"), bInvertY, GGameUserSettingsIni);
 	GConfig->SetInt(*Sec, TEXT("Difficulty"), Difficulty, GGameUserSettingsIni);
@@ -475,8 +477,9 @@ void AQ3GameMode::McShake_Implementation(FVector At, float Mag)
 void AQ3GameMode::Tick(float Dt)
 {
 	Super::Tick(Dt);
-	Q3Sfx::Master = MasterVol; Q3Sfx::Effects = FxVol;
+	Q3Sfx::Master = MasterVol; Q3Sfx::Effects = FxVol; Q3Sfx::Music = MusicVol;
 	Q3Sfx::MusicTick(GetWorld(), (Menu == EQ3Menu::None && (GameKind == 1 || GameKind == 2)) ? 1 : 0);
+	Q3Sfx::AmbientTick(GetWorld(), Menu == EQ3Menu::None ? (GameKind == 2 ? 1 : 0) : -1);
 	LanTick();
 	AQ3Player* LocalP = Cast<AQ3Player>(UGameplayStatics::GetPlayerPawn(this, 0));
 	{ // test flags: -map=N sets the automap mode; -savetest saves at 3 s, walks away, loads at 5 s and logs the result
