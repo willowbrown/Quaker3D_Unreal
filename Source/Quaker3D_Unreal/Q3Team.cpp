@@ -1,4 +1,5 @@
 #include "Q3Team.h"
+#include "Q3Grenade.h"
 #include "Q3Trees.h"
 #include "Q3Common.h"
 #include "Q3Human.h"
@@ -276,6 +277,30 @@ void AQ3Bot::FireAt(const FVector& To, int32 W, float D)
 	}
 }
 
+// Lob a grenade at the spot where the enemy it just lost sight of is probably still crouching.
+void AQ3Bot::ThrowGrenade(float T)
+{
+	FVector Aim = SeenPos;
+	if (AActor* Foe = SeenActor.Get())
+	{
+		if (AQ3Bot* Fb = Cast<AQ3Bot>(Foe)) { if (Fb->bDead) return; } else if (AQ3Player* Fp = Cast<AQ3Player>(Foe)) { if (Fp->bDead) return; }
+		if (FVector::Dist2D(Foe->GetActorLocation(), SeenPos) < 400.f) Aim = Foe->GetActorLocation();           // still close to where it was seen: the bot hears it
+	}
+	Aim += FVector(FMath::FRandRange(-120.f, 120.f), FMath::FRandRange(-120.f, 120.f), 0.f);
+	const FVector Me = GetActorLocation(), From = Me + FVector(0, 0, 70.f), To = FVector(Aim.X, Aim.Y, Aim.Z - 80.f);
+	const float D = FVector::Dist(From, To); if (D < 600.f || D > 2400.f) return;
+	const float Ap = AQ3Grenade::Apex(D); FCollisionQueryParams P(SCENE_QUERY_STAT(Q3GrenadeArc), false, this);
+	for (int32 i = 1; i < 14; i++)                                                                       // is the way up and over clear?
+	{
+		const float S = i / 14.f; const FVector Pt = FMath::Lerp(From, To, S) + FVector(0, 0, 4.f * Ap * S * (1.f - S));
+		if (GetWorld()->OverlapBlockingTestByChannel(Pt, FQuat::Identity, ECC_Visibility, FCollisionShape::MakeSphere(25.f), P)) { NextGren = T + 1.5f; return; }
+	}
+	NextGren = T + 7.f + FMath::FRand() * 5.f;
+	FRotator R = GetActorRotation(); R.Yaw = FMath::RadiansToDegrees(FMath::Atan2(To.Y - Me.Y, To.X - Me.X)); SetActorRotation(R);
+	FActorSpawnParameters SP; SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	if (AQ3Grenade* G = GetWorld()->SpawnActor<AQ3Grenade>(From, FRotator::ZeroRotator, SP)) { G->Throw(this, From, To); AimUntil = T + 2.5f; if (FParse::Param(FCommandLine::Get(), TEXT("botlog"))) UE_LOG(LogTemp, Display, TEXT("Q3 GRENADE cls=%d dist=%.0f"), Cls, D); }
+}
+
 FVector AQ3Bot::Goal2(float T)
 {
 	AQ3GameMode* GM = AQ3GameMode::Get(GetWorld());
@@ -369,6 +394,7 @@ void AQ3Bot::Think(float T, float Dt)
 		};
 		for (TActorIterator<AQ3Bot> It(GetWorld()); It; ++It) if (It->Team != Team && !It->bDead) Consider(*It, It->bCloak);
 		for (TActorIterator<AQ3Player> It(GetWorld()); It; ++It) if (It->Team != Team && !It->bDead) Consider(*It, It->bCloak);
+		if (Best) { SeenPos = Best->GetActorLocation(); SeenAt = T; SeenActor = Best; }
 		if (Best != Target.Get()) { Target = Best; SawAt = T; }
 		Goal = Goal2(T);
 	}
@@ -444,6 +470,7 @@ void AQ3Bot::Think(float T, float Dt)
 	{
 		if (Move.SizeSquared() > .01f) R.Yaw = FMath::FixedTurn(R.Yaw, FMath::RadiansToDegrees(FMath::Atan2(Move.Y, Move.X)), 360.f * Dt);
 		else R.Yaw += 35.f * Dt;                                                                     // standing guard: look around
+		if (!bInCover && !bHasFlag && !bCloak && T >= NextGren && T - SeenAt < 5.f) ThrowGrenade(T);                  // an enemy that ducked out of sight behind cover gets a grenade lobbed over it
 		SetActorRotation(R);
 	}
 }
