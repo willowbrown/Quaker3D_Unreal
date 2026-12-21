@@ -204,14 +204,14 @@ void AQ3Player::Tick(float Dt)
 	if (GM && GM->GameKind == 0 && GM->bCleared() && PC->WasInputKeyJustPressed(EKeys::N)) { ServerNextLevel(); return; }
 
 	// test hook: -stairbot walks up the first staircase and back down
-	if (FParse::Param(FCommandLine::Get(), TEXT("stairbot")) && GM && GM->Lvl.bStairs)
+	if (FParse::Param(FCommandLine::Get(), TEXT("stairbot")) && GM && (!FString(FCommandLine::Get()).Contains(TEXT("joinunity")) || (GM->bUnity && !GM->Lvl.bStairs)) && (GM->Lvl.bStairs || GM->Lvl.Links.Num() > 0))
 	{
 		static int32 St = 0; static double T0 = 0; int32 LI = 0; FParse::Value(FCommandLine::Get(), TEXT("link="), LI); LI = FMath::Clamp(LI, 0, GM->Lvl.Links.Num() - 1);
 		const FQ3Link& Lk = GM->Lvl.Links[LI]; const FVector Dir(Lk.DX, Lk.DZ, 0.f); const FVector Foot = Q3::CellCentre(Lk.X, Lk.Z, 100.f) - Dir * Q3::Cell * 1.5f;
 		const double Now = FPlatformTime::Seconds();
 		if (FParse::Param(FCommandLine::Get(), TEXT("upview"))) { if (St == 0) { St = 9; T0 = Now; const FVector Land = Q3::CellCentre(Lk.X + Lk.Len * Lk.DX, Lk.Z + Lk.Len * Lk.DZ, Q3::UpZ + 100.f); TeleportTo(Land + Dir * Q3::Cell * 2.f, (-Dir).Rotation()); PC->SetControlRotation(FRotator(-8.f, (-Dir).Rotation().Yaw, 0.f)); } }
 		else if (St == 0) { TeleportTo(Foot, Dir.Rotation()); PC->SetControlRotation(Dir.Rotation()); St = 1; T0 = Now; UE_LOG(LogTemp, Display, TEXT("Q3 stairbot start ramp=%d"), Lk.bRamp ? 1 : 0); }
-		else if (St == 1) { PC->SetControlRotation(Dir.Rotation()); AddMovementInput(Dir, 1.f); if (GetActorLocation().Z > Q3::UpZ + 80.f) { UE_LOG(LogTemp, Display, TEXT("Q3 LINK UP OK z=%.0f"), GetActorLocation().Z); St = 2; } }
+		else if (St == 1) { PC->SetControlRotation(Dir.Rotation()); AddMovementInput(Dir, 1.f); if (GetActorLocation().Z > (GM->Lvl.bStairs ? Q3::UpZ : Q3::WallH + 40.f) + 60.f) { UE_LOG(LogTemp, Display, TEXT("Q3 LINK UP OK z=%.0f"), GetActorLocation().Z); St = 2; } }
 		else if (St == 2) { PC->SetControlRotation((-Dir).Rotation()); AddMovementInput(-Dir, 1.f); if (GetActorLocation().Z < 150.f) { UE_LOG(LogTemp, Display, TEXT("Q3 LINK DOWN OK z=%.0f"), GetActorLocation().Z); FPlatformMisc::RequestExit(false); } }
 		if (Now - T0 > 40.0 && St != 3) { St = 3; UE_LOG(LogTemp, Display, TEXT("Q3 LINK FAIL z=%.0f"), GetActorLocation().Z); FPlatformMisc::RequestExit(false); }
 	}

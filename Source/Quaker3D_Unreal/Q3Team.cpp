@@ -442,7 +442,8 @@ void AQ3Bot::Think(float T, float Dt)
 	if (T < SideUntil && Move.SizeSquared() > .01f) { const FVector M = Move.GetSafeNormal(); Move = FVector(-M.Y, M.X, 0.f) * SideDir + M * .3f; }
 	{                                                                                                // bots never climb the stairs: they do not step into a stair cell, and one that still ends up on a stair or roof is put back on the ground
 		auto OnStair = [&](const FVector& Pt) { return GM->Lvl.At((int32)(Pt.X / Q3::Cell), (int32)(Pt.Y / Q3::Cell)) == TEXT('='); };
-		if (OnStair(Me) || Me.Z > 230.f) { if (bHaveGround) { TeleportTo(LastGround, GetActorRotation()); GetCharacterMovement()->Velocity = FVector::ZeroVector; } return; }
+		const float Rd = 60.f; const bool bTouch = OnStair(Me) || OnStair(Me + FVector(Rd, 0, 0)) || OnStair(Me - FVector(Rd, 0, 0)) || OnStair(Me + FVector(0, Rd, 0)) || OnStair(Me - FVector(0, Rd, 0));
+		if (bTouch || Me.Z > 170.f) { if (bHaveGround) { TeleportTo(LastGround, GetActorRotation()); GetCharacterMovement()->Velocity = FVector::ZeroVector; } return; }
 		LastGround = Me; bHaveGround = true;
 		if (Move.SizeSquared() > .001f)
 		{

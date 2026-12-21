@@ -58,7 +58,7 @@ AQ3LevelActor::AQ3LevelActor()
 // so nobody can walk, jump or squeeze into the stair body from any side.
 void AQ3LevelActor::BuildLink(const FQ3Link& L, float Rise)
 {
-	const int32 N = L.bRamp ? 24 : 18;
+	const int32 N = FMath::Max(L.bRamp ? 24 : 18, FMath::CeilToInt(Rise / 36.f));   // never a step taller than a character can walk up (Unity's tall floors need more steps)
 	const float Run = L.Len * Q3::Cell, StepLen = Run / N;
 	const FVector Dir(L.DX, L.DZ, 0.f);
 	const FVector Origin = Q3::CellCentre(L.X, L.Z) - Dir * (Q3::Cell * .5f);
