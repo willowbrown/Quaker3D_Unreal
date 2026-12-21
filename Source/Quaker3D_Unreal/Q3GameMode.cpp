@@ -394,7 +394,8 @@ void AQ3GameMode::ClearActors()
 void AQ3GameMode::BuildLocal()
 {
 	ClearLocal();
-	Lvl = GameKind == 2 ? Q3Levels::GenerateOutdoor() : Q3Levels::Generate(LevelIndex, Difficulty);
+	Q3::SetUnityHeights(bUnity);                                                                     // a Unity host builds 8 m rooms
+	Lvl = GameKind == 2 ? Q3Levels::GenerateOutdoor() : Q3Levels::Generate(LevelIndex, Difficulty, bUnity, GameKind == 1);
 	FActorSpawnParameters SP; SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	LevelActor = GetWorld()->SpawnActor<AQ3LevelActor>(FVector::ZeroVector, FRotator::ZeroRotator, SP);
 	LevelActor->Build(Lvl);
@@ -521,6 +522,7 @@ void AQ3GameMode::Tick(float Dt)
 	Q3Sfx::MusicTick(GetWorld(), Menu != EQ3Menu::None ? 0 : (GameKind == 1 || GameKind == 2) ? 1 : 2);      // menus: dark, team and deathmatch: battle, single player and co-op: eerie
 	Q3Sfx::AmbientTick(GetWorld(), Menu == EQ3Menu::None ? (GameKind == 2 ? 1 : 0) : -1);
 	LanTick();
+	{ static bool bGc = false; if (!bGc && FParse::Param(FCommandLine::Get(), TEXT("gencheck"))) { bGc = true; GenCheck(); } }      // test flag
 	{ FString UArg; static bool bUj = false; if (!bUj && FParse::Value(FCommandLine::Get(), TEXT("joinunity="), UArg) && GetWorld()->GetRealTimeSeconds() > 4.f) { bUj = true; UE_LOG(LogTemp, Display, TEXT("Q3 joining Unity host %s"), *UArg); JoinUnity(UArg); } }      // test flag
 	if (ULink.IsValid()) UnityTick(Dt);
 	AQ3Player* LocalP = Cast<AQ3Player>(UGameplayStatics::GetPlayerPawn(this, 0));

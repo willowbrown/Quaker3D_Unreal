@@ -24,13 +24,12 @@ namespace Q3Levels
 			int32 CY() const { return Y + H / 2; }
 			bool Has(int32 PX, int32 PY) const { return PX >= X && PX < XMax() && PY >= Y && PY < YMax(); }
 		};
-		int32 Rnd(FRandomStream& R, int32 A, int32 B) { return B <= A ? A : A + R.RandHelper(B - A); }   // [A, B)
 		bool Overlaps(const FRoom& R, const FRoom& O) { return R.X - 1 < O.XMax() && R.XMax() + 1 > O.X && R.Y - 1 < O.YMax() && R.YMax() + 1 > O.Y; }
 	}
 
-	FQ3Level Generate(int32 Level, int32 Diff)
+	FQ3Level GenerateImpl(int32 Level, int32 Diff, bool bCompat, bool bPvp)
 	{
-		FRandomStream Rng(Level * 7919 + 13);
+		FGenRand Rng(Level * 7919 + 13, bCompat);
 		const int32 S = 21 + 2 * ((FMath::Min(Level, 17) * 9) / 11);                   // 21 .. 47 cells, always odd
 		FQ3Level Out; Out.Size = S; Out.Level = Level; Out.G.Init(TEXT('#'), S * S);
 
@@ -38,8 +37,8 @@ namespace Q3Levels
 		const int32 Target = 7 + FMath::Min(Level, 17) / 2;
 		for (int32 T = 0; T < 300 && Rooms.Num() < Target; T++)
 		{
-			const int32 W = Rnd(Rng, 3, 7), H = Rnd(Rng, 3, 7);
-			const int32 X = Rnd(Rng, 1, S - W - 1), Y = Rnd(Rng, 1, S - H - 1);
+			const int32 W = Rng.Range(3, 7), H = Rng.Range(3, 7);
+			const int32 X = Rng.Range(1, S - W - 1), Y = Rng.Range(1, S - H - 1);
 			FRoom R{ X, Y, W, H }; bool Bad = false;
 			for (const FRoom& O : Rooms) if (Overlaps(R, O)) { Bad = true; break; }
 			if (!Bad) Rooms.Add(R);
@@ -61,7 +60,11 @@ namespace Q3Levels
 		};
 		const int32 N = Rooms.Num();
 		for (int32 i = 1; i < N; i++) Corridor(Rooms[i - 1], Rooms[i]);
-		for (int32 i = 0; i < N / 3; i++) Corridor(Rooms[Rng.RandHelper(N)], Rooms[Rng.RandHelper(N)]);   // loops
+		for (int32 i = 0; i < N / 3; i++)                                                                  // loops
+		{
+			if (bCompat) { const int32 A = Rng.RandHelper(N); const int32 B = Rng.RandHelper(N); Corridor(Rooms[A], Rooms[B]); }      // C# draws the first one first
+			else Corridor(Rooms[Rng.RandHelper(N)], Rooms[Rng.RandHelper(N)]);
+		}
 
 		// ---- connectors: a staircase (3 cells) and a ramp (5 cells, gentler). Each is a straight run with an approach cell before it and a landing room beyond.
 		static const int32 DX[4] = { 1, -1, 0, 0 }, DY[4] = { 0, 0, 1, -1 };
@@ -125,44 +128,54 @@ namespace Q3Levels
 		{
 			for (int32 K = 0; K < 30; K++)
 			{
-				const int32 X = Rnd(Rng, R.X, R.XMax()), Y = Rnd(Rng, R.Y, R.YMax());
+				const int32 X = Rng.Range(R.X, R.XMax()), Y = Rng.Range(R.Y, R.YMax());
 				if (Out.At(X, Y) == TEXT('.')) { Out.Set(X, Y, C); return; }
 			}
 		};
 
 		const FRoom& Start = Rooms[0];
 		Out.Set(Start.CX(), Start.CY(), TEXT('P'));
-		const int32 Items = FMath::Max(1, 2 + Level / 3 + Q3Levels::PickupBonus(Diff));
+		if (bCompat)                                                                                 // the Unity generator also draws spawn points (they only matter here because they use up random numbers)
+		{
+			if (bPvp) for (const FRoom& R : Rooms) { Put(R, TEXT('S')); if (R.W * R.H > 20) Put(R, TEXT('S')); }
+			else { Put(Rooms[0], TEXT('S')); Put(Rooms[0], TEXT('S')); }
+		}
+		const int32 Items = FMath::Max(1, 2 + Level / 3 + (bPvp ? 2 : Q3Levels::PickupBonus(Diff)));
 		for (int32 i = 0; i < Items; i++) { Put(Rooms[Rng.RandHelper(N)], TEXT('H')); Put(Rooms[Rng.RandHelper(N)], TEXT('A')); }
 		for (int32 i = 0; i < Items / 2 + 2; i++) Put(Rooms[Rng.RandHelper(N)], TEXT('H'));
 
 		// weapons: the shotgun from level 1, then a new one every two levels. The newest weapon and armor wait on the upper floor when there is one.
 		int32 MaxW = 0;
-		for (int32 K = 1; K <= 5; K++) if (Level >= (K - 1) * 2) MaxW = K;
+		if (bPvp) MaxW = 5; else for (int32 K = 1; K <= 5; K++) if (Level >= (K - 1) * 2) MaxW = K;
 		int32 UpW = 0, UpA = -1; bool UpFlame = false;
 		for (int32 K = 1; K <= MaxW; K++)
 		{
-			if (bHasStairs && K == MaxW && MaxW >= 2) { UpW = K; continue; }
+			if (bHasStairs && K == MaxW && (bPvp || MaxW >= 2)) { UpW = K; continue; }
 			Put(Rooms[Rng.RandHelper(N)], (TCHAR)(TEXT('0') + K));
 		}
-		if (Level >= 4) { if (bHasStairs) UpFlame = true; else Put(Rooms[Rng.RandHelper(N)], TEXT('6')); }     // flamethrower
-		if (Level >= 5) Put(Rooms[Rng.RandHelper(N)], TEXT('8'));          // minigun
-		if (Level >= 7) Put(Rooms[Rng.RandHelper(N)], TEXT('9'));          // lightning gun
+		if (bPvp || Level >= 4) { if (bHasStairs) UpFlame = true; else Put(Rooms[Rng.RandHelper(N)], TEXT('6')); }     // flamethrower
+		if (bPvp || Level >= 5) Put(Rooms[Rng.RandHelper(N)], TEXT('8'));          // minigun
+		if (bPvp || Level >= 7) Put(Rooms[Rng.RandHelper(N)], TEXT('9'));          // lightning gun
 		Put(Rooms[Rng.RandHelper(N)], TEXT('7'));                           // chainsaw, on every map
 		int32 MaxT = 0;
-		for (int32 K = 0; K < 6; K++) if (Level >= K * 2) MaxT = K;
-		for (int32 K = FMath::Max(0, MaxT - 1); K <= MaxT; K++)
+		if (bPvp) MaxT = 5; else for (int32 K = 0; K < 6; K++) if (Level >= K * 2) MaxT = K;
+		for (int32 K = bPvp ? 0 : FMath::Max(0, MaxT - 1); K <= MaxT; K++)
 		{
 			if (bHasStairs && K == MaxT && MaxT >= 1) { UpA = K; continue; }
 			Put(Rooms[Rng.RandHelper(N)], (TCHAR)(TEXT('a') + K));
 		}
 
+		auto Rnd = [&](float V) { return bCompat ? (int32)FMath::RoundHalfToEven(V) : FMath::RoundToInt(V); };      // .NET rounds halves to even
+		int32 NE = 0, UpEnemies = 0;
+		if (!bPvp)
+		{
 		int32 Base = IsBoss(Level) ? 3 + FMath::Min(Level, 16) / 2 : 4 + FMath::Min(Level, 16);
-		if (Level < 6) Base = (FMath::RoundToInt(Base * 1.8f) + 3) * 2; else Base = FMath::RoundToInt(Base * 2.f) + 6;
-		const int32 NE = FMath::Max(2, FMath::RoundToInt(Base * CountMul(Diff)));
+		if (Level < 6) Base = (Rnd(Base * 1.8f) + 3) * 2; else Base = Rnd(Base * 2.f) + 6;
+		NE = FMath::Max(2, Rnd(Base * CountMul(Diff)));
 		for (int32 K = 0; K < NE; K++) Put(Rooms[1 + K % (N - 1)], TEXT('E'));
 		if (IsBoss(Level)) Put(Rooms[N - 1], TEXT('B'));
-		const int32 UpEnemies = bHasStairs ? FMath::Max(2, FMath::RoundToInt((2 + FMath::Min(Level, 16) / 2) * (Level < 6 ? 4.f : 1.f) * CountMul(Diff))) : 0;
+		UpEnemies = bHasStairs ? FMath::Max(2, Rnd((2 + FMath::Min(Level, 16) / 2) * (Level < 6 ? 4.f : 1.f) * CountMul(Diff))) : 0;
+		}
 
 		// secrets and the locked vault are carved last, once everything else is placed (run for levels with and without an upper floor)
 		auto Extras = [&]()
@@ -185,7 +198,7 @@ namespace Q3Levels
 					if (bOk) Cands.Add({ X, Y, Dx[D], Dy[D] });
 				}
 			}
-			const int32 NSecrets = Level >= 9 ? 2 : Level >= 2 ? 1 : 0;
+			const int32 NSecrets = bCompat ? 0 : Level >= 9 ? 2 : Level >= 2 ? 1 : 0;       // the Unity game has no secrets
 			for (int32 K = 0; K < NSecrets && Cands.Num() > 0; K++)
 			{
 				const int32 Pick = Rng.RandHelper(Cands.Num()); const FCand C = Cands[Pick];
@@ -195,7 +208,7 @@ namespace Q3Levels
 			}
 		}
 		// ---- a locked vault from level 5: an iron door in a room wall, two cells of prizes behind it, and the gold key lying in another room
-		if (Level >= 4)
+		if (Level >= 4 && !bPvp)
 		{
 			struct FCand2 { int32 X, Y, DX, DY; };
 			TArray<FCand2> Cands;
@@ -217,7 +230,7 @@ namespace Q3Levels
 			if (Cands.Num() > 0 && N > 2)
 			{
 				const FCand2 C = Cands[Rng.RandHelper(Cands.Num())];
-				Out.DoorCells.Add(FIntPoint(C.X + C.DX, C.Y + C.DY));
+				if (!bCompat) Out.DoorCells.Add(FIntPoint(C.X + C.DX, C.Y + C.DY));              // a Unity game has no vault door: the cell stays solid rock
 				Out.Set(C.X + 2 * C.DX, C.Y + 2 * C.DY, (TCHAR)(TEXT('a') + MaxT));               // best armor
 				Out.Set(C.X + 3 * C.DX, C.Y + 3 * C.DY, Level >= 7 ? TEXT('9') : TEXT('8'));      // a strong gun at the back
 				for (int32 Try = 0; Try < 20; Try++)
@@ -233,7 +246,7 @@ namespace Q3Levels
 		Out.bStairs = true; Out.Links = Links;
 
 		// ---- upper floor: built around the landings so each stairwell has solid walls beside and behind it
-		FRandomStream R2(Level * 104729 + 31);
+		FGenRand R2(Level * 104729 + 31, bCompat);
 		Out.U.Init(TEXT('#'), S * S);
 		auto USet = [&](int32 X, int32 Y, TCHAR C) { Out.U[Y * S + X] = C; };
 		TSet<FIntPoint> Forbid; TArray<FRoom> Rooms2; TArray<FIntPoint> Landings, Wells;
@@ -252,11 +265,11 @@ namespace Q3Levels
 			const int32 xa = FMath::Min(lx - ppx, ex + ppx), xb = FMath::Max(lx - ppx, ex + ppx), ya = FMath::Min(ly - ppy, ey + ppy), yb = FMath::Max(ly - ppy, ey + ppy);
 			Rooms2.Add({ xa, ya, xb - xa + 1, yb - ya + 1 });
 		}
-		const int32 FirstExtra = Rooms2.Num(), Want = 3 + Level / 3;
+		const int32 FirstExtra = Rooms2.Num(), Want = bPvp ? 5 : 3 + Level / 3;
 		for (int32 T = 0; T < 400 && Rooms2.Num() < Want + FirstExtra; T++)
 		{
-			const int32 W = Rnd(R2, 3, 7), Hh = Rnd(R2, 3, 7);
-			const int32 X = Rnd(R2, 1, S - W - 1), Y = Rnd(R2, 1, S - Hh - 1);
+			const int32 W = R2.Range(3, 7), Hh = R2.Range(3, 7);
+			const int32 X = R2.Range(1, S - W - 1), Y = R2.Range(1, S - Hh - 1);
 			FRoom R{ X, Y, W, Hh }; bool Bad = false;
 			for (const FRoom& O : Rooms2) if (Overlaps(R, O)) { Bad = true; break; }
 			if (!Bad) for (const FIntPoint& F : Forbid) if (R.Has(F.X, F.Y)) { Bad = true; break; }
@@ -271,7 +284,11 @@ namespace Q3Levels
 			if (HFirst) { H2(A.CX(), B.CX(), A.CY()); V2(A.CY(), B.CY(), B.CX()); } else { V2(A.CY(), B.CY(), A.CX()); H2(A.CX(), B.CX(), B.CY()); }
 		};
 		for (int32 i = 1; i < Rooms2.Num(); i++) Cor2(Rooms2[i - 1], Rooms2[i]);
-		for (int32 i = 0; i < Rooms2.Num() / 3; i++) Cor2(Rooms2[R2.RandHelper(Rooms2.Num())], Rooms2[R2.RandHelper(Rooms2.Num())]);
+		for (int32 i = 0; i < Rooms2.Num() / 3; i++)
+		{
+			if (bCompat) { const int32 A = R2.RandHelper(Rooms2.Num()); const int32 B = R2.RandHelper(Rooms2.Num()); Cor2(Rooms2[A], Rooms2[B]); }
+			else Cor2(Rooms2[R2.RandHelper(Rooms2.Num())], Rooms2[R2.RandHelper(Rooms2.Num())]);
+		}
 		for (const FIntPoint& F : Forbid) USet(F.X, F.Y, TEXT('#'));                    // solid walls round the stairwells
 		// keep only what can be reached from the landings
 		{
@@ -297,7 +314,7 @@ namespace Q3Levels
 			const FRoom& R = Rooms2[FMath::Clamp(Ri, 0, NR - 1)];
 			for (int32 K = 0; K < 40; K++)
 			{
-				const int32 X = Rnd(R2, R.X, R.XMax()), Y = Rnd(R2, R.Y, R.YMax());
+				const int32 X = R2.Range(R.X, R.XMax()), Y = R2.Range(R.Y, R.YMax());
 				if (Out.U[Y * S + X] == TEXT('.')) { USet(X, Y, C); return; }
 			}
 		};
@@ -308,6 +325,7 @@ namespace Q3Levels
 		const int32 UpItems = FMath::Max(1, Items / 2 + 1);
 		for (int32 i = 0; i < UpItems; i++) { Put2(1 + R2.RandHelper(Span), TEXT('H')); Put2(R2.RandHelper(NR), TEXT('A')); }
 		for (int32 K = 0; K < UpEnemies; K++) Put2(NR > 1 ? 1 + K % (NR - 1) : 0, TEXT('E'));
+		if (bPvp) for (int32 K = 0; K < 3; K++) Put2(R2.RandHelper(NR), TEXT('S'));
 		Extras();
 		return Out;
 	}
@@ -371,6 +389,19 @@ FQ3Level Q3Levels::GenerateOutdoor()
 		const TCHAR c = g(x, z);
 		if (c == TEXT('R')) L.FlagCell[0] = FIntPoint(x, z); else if (c == TEXT('U')) L.FlagCell[1] = FIntPoint(x, z);
 		else if (c == TEXT('r')) L.Spawn[0].Add(FIntPoint(x, z)); else if (c == TEXT('u')) L.Spawn[1].Add(FIntPoint(x, z));
+	}
+	return L;
+}
+
+// A dungeon. With bCompat it is the very dungeon the Unity game builds for the same level number (.NET random numbers, Unity's PvP rules, no secrets and
+// no vault); the vault key is only there to keep the random numbers in step, so it becomes plain floor (the S spawn marks stay: Unity does not count them as open floor either).
+FQ3Level Q3Levels::Generate(int32 Level, int32 Diff, bool bCompat, bool bPvp)
+{
+	FQ3Level L = GenerateImpl(Level, Diff, bCompat, bPvp);
+	if (bCompat)
+	{
+		for (TCHAR& C : L.G) if (C == TEXT('k')) C = TEXT('.');
+		for (TCHAR& C : L.U) if (C == TEXT('k')) C = TEXT('.');
 	}
 	return L;
 }

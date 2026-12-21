@@ -7,9 +7,10 @@
 namespace Q3
 {
 	constexpr float Cell = 400.f;        // one map cell, in cm
-	constexpr float WallH = 450.f;
-	constexpr float UpZ = 470.f;         // top of the slab between the floors = the upper floor level
-	constexpr float UpTop = 920.f;       // underside of the upper ceiling
+	// level heights (cm). The Unreal game uses 4.5 m rooms; a game joined on a Unity host uses Unity's 8 m rooms, so SetUnityHeights switches them
+	inline float WallH = 450.f;
+	inline float UpZ = 470.f;         // top of the slab between the floors = the upper floor level
+	inline float UpTop = 920.f;       // underside of the upper ceiling
 
 	inline UStaticMesh* CubeMesh() { static UStaticMesh* M = []{ UStaticMesh* S = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")); if (S) S->AddToRoot(); return S; }(); return M; }
 	inline UStaticMesh* SphereMesh() { static UStaticMesh* M = []{ UStaticMesh* S = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere")); if (S) S->AddToRoot(); return S; }(); return M; }
@@ -20,6 +21,7 @@ namespace Q3
 		if (M) M->SetVectorParameterValue(TEXT("Color"), C);
 		return M;
 	}
+	inline void SetUnityHeights(bool bOn) { WallH = bOn ? 800.f : 450.f; UpZ = bOn ? 850.f : 470.f; UpTop = bOn ? 1650.f : 920.f; }
 	inline FVector CellCentre(int32 X, int32 Y, float Z = 0.f) { return FVector((X + 0.5f) * Cell, (Y + 0.5f) * Cell, Z); }
 	inline void WorldToCell(const FVector& P, int32& X, int32& Y) { X = FMath::FloorToInt(P.X / Cell); Y = FMath::FloorToInt(P.Y / Cell); }
 }

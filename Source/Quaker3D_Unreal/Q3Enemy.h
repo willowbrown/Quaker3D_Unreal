@@ -15,6 +15,9 @@ public:
 	virtual float TakeDamage(float Dmg, const FDamageEvent& Ev, AController* By, AActor* Causer) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 	void Setup(int32 Level, int32 Diff, EQ3Type InType);      // server
+	// a monster of a Unity-hosted game: the game mode moves it from the host's snapshots, it does no thinking of its own
+	bool bPuppet = false; FVector PupTarget = FVector::ZeroVector; float PupYaw = 0.f;
+	void PuppetDie() { if (!bDead) { bDead = true; DeathLook(); } }
 
 	UPROPERTY(ReplicatedUsing = OnRep_Look) int32 NetType = 0;
 	UPROPERTY(ReplicatedUsing = OnRep_Look) int32 NetLevel = 0;

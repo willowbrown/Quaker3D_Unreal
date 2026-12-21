@@ -393,6 +393,13 @@ void AQ3Enemy::Tick(float Dt)
 	}
 	static const bool bFreeze = FParse::Param(FCommandLine::Get(), TEXT("freeze"));
 	if (bFreeze) { Animate(Dt, false); return; }
+	if (bPuppet)
+	{
+		const FVector Now = GetActorLocation(); const FVector Nx = FVector::DistSquared(Now, PupTarget) > 500.f * 500.f ? PupTarget : FMath::VInterpTo(Now, PupTarget, Dt, 14.f);
+		SetActorLocation(Nx, false, nullptr, ETeleportType::TeleportPhysics);
+		SetActorRotation(FRotator(0.f, FMath::RInterpTo(GetActorRotation(), FRotator(0.f, PupYaw, 0.f), Dt, 12.f).Yaw, 0.f));
+		Animate(Dt, false); return;
+	}
 	if (!HasAuthority()) { Animate(Dt, false); return; }                                                    // the server thinks, everybody else just shows it
 	if (StaggerT > 0.f) { StaggerT -= Dt; Animate(Dt, false); return; }
 	AQ3GameMode* GM = AQ3GameMode::Get(GetWorld());

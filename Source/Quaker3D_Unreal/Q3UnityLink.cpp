@@ -89,7 +89,7 @@ void FQ3UnityLink::Pump()
 		if (Now >= NextJoin) { NextJoin = Now + .5; Begin(Join); WriteString(JoinText); SendBuf(); }
 		if (Now - JoinStart > 8.0) { Close(false); State = EState::Failed; Status = TEXT("Could not connect (no reply). Check the IP and that the host has UDP 7777 open."); return; }
 	}
-	uint32 Size = 0; uint8 Buf[2048];
+	uint32 Size = 0; static uint8 Buf[65536];
 	while (Sock && Sock->HasPendingData(Size))
 	{
 		int32 Read = 0; if (!Sock->Recv(Buf, sizeof(Buf), Read) || Read < 2) break;
@@ -131,6 +131,10 @@ void FQ3UnityLink::Handle(const uint8* D, int32 N)
 			P.Armor = R.S16(); P.ArmorTier = R.S8();
 			if (!R.bBad) S.Players.Add(P);
 		}
+		const int32 NEn = R.U8();
+		for (int32 i = 0; i < NEn && !R.bBad; i++) { FUSnap::FEnemy E; E.bAlive = R.B(); E.Pos = R.Vec(); E.Yaw = R.F(); E.Pct = R.U8(); S.Enemies.Add(E); }
+		const int32 NPk = R.U8(); for (int32 i = 0; i < NPk && !R.bBad; i++) S.PickupOn.Add(R.B() ? 1 : 0);
+		const int32 NDr = R.U8(); for (int32 i = 0; i < NDr && !R.bBad; i++) S.Drops.Add(R.S16());
 		if (R.bBad) break;                                                                // a damaged packet: keep the last good picture
 		Snap = MoveTemp(S); bNewSnap = true; LastRecv = FPlatformTime::Seconds();
 		break;

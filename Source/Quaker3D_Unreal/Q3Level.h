@@ -50,5 +50,5 @@ namespace Q3Levels
 	inline int32 DmgMax(int32 L) { return 10 + FMath::Min(L, 16) + FMath::Min(L, 16) / 2; }
 	inline int32 BossHp(int32 L) { return 300 + L * 50; }
 
-	FQ3Level Generate(int32 Level, int32 Difficulty);
+	FQ3Level Generate(int32 Level, int32 Difficulty, bool bCompat = false, bool bPvp = false);
 }

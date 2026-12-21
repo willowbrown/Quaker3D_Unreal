@@ -20,6 +20,8 @@ struct FUSnap
 	int32 Score[2] = { 0, 0 }, CapLimit = 3; float MatchLeft = -1.f;
 	int32 FlagState[2] = { 0, 0 }, FlagCarrier[2] = { -1, -1 }; FVector FlagPos[2] = { FVector::ZeroVector, FVector::ZeroVector };
 	FString Event; TArray<FUPlayer> Players;
+	struct FEnemy { bool bAlive = false; FVector Pos = FVector::ZeroVector; float Yaw = 0.f; int32 Pct = 100; };
+	TArray<FEnemy> Enemies; TArray<uint8> PickupOn; TArray<int32> Drops;      // dungeon modes: the monsters, whether each pickup is lying there, and the cell of each drop
 };
 
 struct FUShot { int32 Who = 0; FVector From = FVector::ZeroVector, To = FVector::ZeroVector; bool bHit = false; int32 Weapon = 0; };

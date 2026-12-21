@@ -152,11 +152,11 @@ void AQ3Pickup::Init(TCHAR C)
 void AQ3Pickup::Tick(float Dt)
 {
 	Super::Tick(Dt);
-	if (bTaken) { if (HasAuthority()) { TakenT -= Dt; if (TakenT <= 0.f) { bTaken = false; SetActorHiddenInGame(false); } } return; }
+	if (bTaken) { if (HasAuthority() && !bPuppet) { TakenT -= Dt; if (TakenT <= 0.f) { bTaken = false; SetActorHiddenInGame(false); } } return; }
 	Spin += Dt;
 	FVector L = GetActorLocation(); L.Z = BaseZ + 12.f * FMath::Sin(Spin * 2.5f);
 	SetActorLocation(L); SetActorRotation(FRotator(20.f, Spin * 120.f, 0.f));
-	if (!HasAuthority()) return;                                                         // only the server hands things out
+	if (!HasAuthority() || bPuppet) return;                                              // only the server hands things out
 	for (TActorIterator<AQ3Player> It(GetWorld()); It; ++It)
 	{
 		AQ3Player* P = *It;

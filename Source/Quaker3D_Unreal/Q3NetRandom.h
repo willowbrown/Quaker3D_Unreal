@@ -1,5 +1,6 @@
 #pragma once
 #include "CoreMinimal.h"
+#include "Math/RandomStream.h"
 
 // The random numbers of .NET's System.Random(seed), exactly. The Unity game builds its maps with them, so the Unreal game must draw the same
 // numbers to build the same Open Field (this is what lets an Unreal client stand in the same world as a Unity host).
@@ -15,6 +16,7 @@ struct FNetRandom
 	}
 	double Sample() { return Internal() * (1.0 / (double)MAX_int32); }
 	float NextDouble() { return (float)Sample(); }
+	int32 Next(int32 MaxExclusive) { return (int32)(Sample() * (double)MaxExclusive); }
 	int32 Next(int32 Min, int32 MaxExclusive) { const int64 Range = (int64)MaxExclusive - Min; return (int32)(Sample() * (double)Range) + Min; }
 private:
 	int32 Internal()
@@ -24,4 +26,14 @@ private:
 		Seeds[A] = R; INext = A; INextP = B; return R;
 	}
 	int32 Seeds[56]; int32 INext, INextP;
+};
+
+// The dungeon generator draws from one of two sources: Unreal's own (the original behaviour of the Unreal game) or .NET's, which reproduces the
+// Unity game's dungeons exactly (needed to stand in the same level as a Unity host).
+struct FGenRand
+{
+	bool bNet; FNetRandom Net; FRandomStream Str;
+	FGenRand(int32 Seed, bool bInNet) : bNet(bInNet), Net(Seed), Str(Seed) {}
+	int32 RandHelper(int32 N) { return bNet ? Net.Next(N) : Str.RandHelper(N); }
+	int32 Range(int32 A, int32 B) { return bNet ? Net.Next(A, B) : (B <= A ? A : A + Str.RandHelper(B - A)); }       // [A, B)
 };

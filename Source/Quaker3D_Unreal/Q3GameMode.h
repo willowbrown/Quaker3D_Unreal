@@ -144,6 +144,10 @@ public:
 	void UnityTick(float Dt);
 	void StartUnityClient();
 	void StopUnity();
+	void GenCheck();                                                                    // test: counts what the generator makes for every level, to compare with the Unity game
+	void UnityLoadDungeon(int32 Level);                                                 // Co-op / PvP: build the Unity host's dungeon and fill it with puppets
+	TArray<TCHAR> UPoolCode; int32 ULevelPickups = 0;
+	TArray<TWeakObjectPtr<class AQ3Enemy>> UEnemies; TArray<TWeakObjectPtr<class AQ3Pickup>> UPickups; TArray<FVector> UOpen; int32 ULoadedLevel = -1;
 	void UnityApply();
 	TMap<int32, TWeakObjectPtr<class AQ3Bot>> Puppets; TMap<int32, FString> PuppetKey; uint8 ULocalSeq = 255; FString ULastEvent; bool bUDead = false;
 	// multicast effects: every machine plays them (on a single player game they just run here)
