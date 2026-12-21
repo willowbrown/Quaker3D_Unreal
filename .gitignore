@@ -6,4 +6,7 @@ DerivedDataCache/
 *.sln
 *.suo
 *.VC.db
-Build/
+Build/*
+!Build/Windows/
+Build/Windows/*
+!Build/Windows/Application.ico
