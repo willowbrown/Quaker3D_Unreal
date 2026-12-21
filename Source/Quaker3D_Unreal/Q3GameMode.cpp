@@ -527,6 +527,17 @@ void AQ3GameMode::Tick(float Dt)
 				if (As == 0 && Tn > 6.f) { As = 1; UE_LOG(LogTemp, Display, TEXT("Q3 ARMOR before tier=%d armor=%.0f"), LocalP->ArmorTier, LocalP->Armor); LocalP->TeleportTo(Q3::CellCentre(28, 17, 100.f), FRotator::ZeroRotator); }
 				else if (As == 1 && Tn > 8.f) { As = 2; UE_LOG(LogTemp, Display, TEXT("Q3 ARMOR after tier=%d armor=%.0f"), LocalP->ArmorTier, LocalP->Armor); }
 			}
+			if (IsServer() && LocalP && FParse::Param(FCommandLine::Get(), TEXT("pickshow")))      // test flag: one of every health, ammo and armor pickup in a row in front of the player
+			{
+				static bool bShown = false;
+				if (!bShown && GetWorld()->GetTimeSeconds() > 5.f)
+				{
+					bShown = true; const FVector ShowAt = LocalP->GetActorLocation(); FRotator Yw(0, LocalP->GetActorRotation().Yaw, 0); const FVector Fw = Yw.Vector(), Rt = FRotationMatrix(Yw).GetScaledAxis(EAxis::Y);
+					const TCHAR Codes[8] = { TEXT('H'), TEXT('A'), TEXT('c'), TEXT('f'), TEXT('H'), TEXT('A'), TEXT('b'), TEXT('e') };
+					FActorSpawnParameters SP; SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+					for (int32 i = 0; i < 4; i++) if (AQ3Pickup* Pk = GetWorld()->SpawnActor<AQ3Pickup>(ShowAt + Fw * 250.f + Rt * (i - 1.5f) * 75.f - FVector(0, 0, 30.f), FRotator::ZeroRotator, SP)) Pk->Init(Codes[i]);
+				}
+			}
 			if (IsServer() && bTeam && FParse::Param(FCommandLine::Get(), TEXT("botlog")))      // test flag: where are the bots every 4 seconds
 			{
 				static float NextLog = 0.f; const float Tn = GetWorld()->GetTimeSeconds();
