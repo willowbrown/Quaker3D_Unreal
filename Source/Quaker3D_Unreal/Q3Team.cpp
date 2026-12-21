@@ -139,7 +139,7 @@ AQ3Bot::AQ3Bot()
 void AQ3Bot::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
-	DOREPLIFETIME(AQ3Bot, Team); DOREPLIFETIME(AQ3Bot, Cls); DOREPLIFETIME(AQ3Bot, LookSeed); DOREPLIFETIME(AQ3Bot, bDead); DOREPLIFETIME(AQ3Bot, bHasFlag); DOREPLIFETIME(AQ3Bot, bCloak);
+	DOREPLIFETIME(AQ3Bot, Team); DOREPLIFETIME(AQ3Bot, Cls); DOREPLIFETIME(AQ3Bot, LookSeed); DOREPLIFETIME(AQ3Bot, bAimUp); DOREPLIFETIME(AQ3Bot, bDead); DOREPLIFETIME(AQ3Bot, bHasFlag); DOREPLIFETIME(AQ3Bot, bCloak);
 }
 
 void AQ3Bot::OnRep_Look() { if (!Model) BuildModel(); }
@@ -410,6 +410,7 @@ void AQ3Bot::Think(float T, float Dt)
 			const int32 W = PickGun(Td);
 			FireAt(Tg->GetActorLocation(), W, Td);
 			NextShot = T + Q3Weapons::Get(W).Rate * (1.05f + FMath::FRand() * .35f);
+			AimUntil = T + 2.5f;
 		}
 	}
 	else
@@ -430,7 +431,7 @@ void AQ3Bot::Tick(float Dt)
 	const float V = GetVelocity().Size2D() / 700.f; WalkT += Dt * (2.f + V * 9.f);
 	const float Sw = FMath::Sin(WalkT) * 38.f * FMath::Min(1.f, V * 1.5f);
 	if (LegL) LegL->SetRelativeRotation(FRotator(Sw, 0, 0)); if (LegR) LegR->SetRelativeRotation(FRotator(-Sw, 0, 0));
-	if (Rifle) { Q3Human::FHuman Hh; Hh.ArmL = ArmL; Hh.ArmR = ArmR; Hh.ForeL = ForeL; Hh.ForeR = ForeR; Hh.Rifle = Rifle; Hh.GripL = GripL; Hh.GripR = GripR; Q3Human::PoseArms(Hh, Model, 0.f); }
+	if (Rifle) { Q3Human::FHuman Hh; Hh.ArmL = ArmL; Hh.ArmR = ArmR; Hh.ForeL = ForeL; Hh.ForeR = ForeR; Hh.Rifle = Rifle; Hh.GripL = GripL; Hh.GripR = GripR; if (HasAuthority()) bAimUp = GetWorld()->GetTimeSeconds() < AimUntil; RaiseK = FMath::FInterpConstantTo(RaiseK, bAimUp ? 1.f : 0.f, GetWorld()->GetDeltaSeconds(), 5.f); Q3Human::PoseArms(Hh, Model, 0.f, RaiseK); }
 	if (!HasAuthority()) return;
 	if (bDead) { if (T >= RespawnAt && !GM->bMatchOver) Respawn(); return; }
 	if (GM->bMatchOver || FParse::Param(FCommandLine::Get(), TEXT("freeze"))) return;

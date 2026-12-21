@@ -58,6 +58,7 @@ public:
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 	UPROPERTY(Replicated) int32 Team = 0;
 	UPROPERTY(ReplicatedUsing = OnRep_Look) int32 Cls = 0;
+	UPROPERTY(Replicated) bool bAimUp = false; float AimUntil = 0.f, RaiseK = 0.f;
 	UPROPERTY(ReplicatedUsing = OnRep_Look) int32 LookSeed = 0;                // each bot has its own random face and body
 	UPROPERTY(ReplicatedUsing = OnRep_Dead) bool bDead = false;
 	UPROPERTY(Replicated) bool bHasFlag = false;

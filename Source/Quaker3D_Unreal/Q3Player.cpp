@@ -76,7 +76,7 @@ void AQ3Player::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetim
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(AQ3Player, bHasKey); DOREPLIFETIME(AQ3Player, Health); DOREPLIFETIME(AQ3Player, MaxHealth); DOREPLIFETIME(AQ3Player, ArmorTier); DOREPLIFETIME(AQ3Player, Cur);
 	DOREPLIFETIME(AQ3Player, bDead); DOREPLIFETIME(AQ3Player, Team); DOREPLIFETIME(AQ3Player, Cls); DOREPLIFETIME(AQ3Player, Kills); DOREPLIFETIME(AQ3Player, Deaths);
-	DOREPLIFETIME(AQ3Player, bHasFlag); DOREPLIFETIME(AQ3Player, bCloak); DOREPLIFETIME(AQ3Player, LookStr);
+	DOREPLIFETIME(AQ3Player, bHasFlag); DOREPLIFETIME(AQ3Player, bCloak); DOREPLIFETIME(AQ3Player, LookStr); DOREPLIFETIME(AQ3Player, bAimUp);
 	DOREPLIFETIME_CONDITION(AQ3Player, Stance, COND_SkipOwner);
 	DOREPLIFETIME_CONDITION(AQ3Player, Armor, COND_OwnerOnly); DOREPLIFETIME_CONDITION(AQ3Player, bHas, COND_OwnerOnly); DOREPLIFETIME_CONDITION(AQ3Player, Ammo, COND_OwnerOnly);
 	DOREPLIFETIME_CONDITION(AQ3Player, CloakE, COND_OwnerOnly); DOREPLIFETIME_CONDITION(AQ3Player, ClassSpeed, COND_OwnerOnly);
@@ -162,7 +162,7 @@ void AQ3Player::UpdateView()
 	const float Sw = FMath::Sin(WalkT) * 38.f * FMath::Min(1.f, GetVelocity().Size2D() / 450.f);
 	if (BodyLegL) BodyLegL->SetRelativeRotation(FRotator(Sw, 0, 0));
 	if (BodyLegR) BodyLegR->SetRelativeRotation(FRotator(-Sw, 0, 0));
-	if (BodyRifle) { Q3Human::FHuman Hh; Hh.ArmL = BodyArmL; Hh.ArmR = BodyArmR; Hh.ForeL = BodyForeL; Hh.ForeR = BodyForeR; Hh.Rifle = BodyRifle; Hh.GripL = BodyGripL; Hh.GripR = BodyGripR; Q3Human::PoseArms(Hh, Body, FMath::ClampAngle(GetBaseAimRotation().Pitch, -80.f, 80.f)); }
+	if (BodyRifle) { Q3Human::FHuman Hh; Hh.ArmL = BodyArmL; Hh.ArmR = BodyArmR; Hh.ForeL = BodyForeL; Hh.ForeR = BodyForeR; Hh.Rifle = BodyRifle; Hh.GripL = BodyGripL; Hh.GripR = BodyGripR; RaiseK = FMath::FInterpConstantTo(RaiseK, (bAimUp || FlashT > 0.f) ? 1.f : 0.f, GetWorld()->GetDeltaSeconds(), 5.f); Q3Human::PoseArms(Hh, Body, FMath::ClampAngle(GetBaseAimRotation().Pitch, -80.f, 80.f), RaiseK); }
 }
 
 // ------------------------------------------------------------------ the server's part of every frame
@@ -176,6 +176,7 @@ void AQ3Player::ServerTick(float Dt)
 		if (bWantCloak) { bCloak = true; CloakE = FMath::Max(0.f, CloakE - Dt); if (CloakE <= 0.f) { bCloak = false; bWantCloak = false; } }
 		else { bCloak = false; CloakE = FMath::Min(6.f, CloakE + .7f * Dt); }
 	}
+	{ const float Nw = GetWorld()->GetTimeSeconds(); if (bFiring) AimUntil = Nw + 2.5f; bAimUp = Nw < AimUntil; }
 	if (bFiring && !bCloak && Cool <= 0.f && !(GM && GM->bMatchOver)) FireServer();
 }
 

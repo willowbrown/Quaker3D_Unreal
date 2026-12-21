@@ -185,10 +185,11 @@ namespace Q3Human
 		Sh->SetWorldRotation(FRotationMatrix::MakeFromZX(-(E - S).GetSafeNormal(), Fw).ToQuat());
 		Fore->SetWorldRotation(FRotationMatrix::MakeFromZX(-(T - E).GetSafeNormal(), Fw).ToQuat());
 	}
-	inline void PoseArms(const FHuman& H, USceneComponent* Model, float AimPitch)
+	inline void PoseArms(const FHuman& H, USceneComponent* Model, float AimPitch, float Raise = 1.f)
 	{
 		if (!H.Rifle || !Model) return;
-		H.Rifle->SetRelativeRotation(FRotator(AimPitch, 0, 0));
+		H.Rifle->SetRelativeLocation(FMath::Lerp(Q3::U2V(.13f, .36f, .24f), Q3::U2V(.05f, .6f, .26f), Raise));            // low ready, then the stock at the shoulder with the sights at eye level
+		H.Rifle->SetRelativeRotation(FRotator(FMath::Lerp(-32.f, AimPitch, Raise), 0, 0));
 		const FTransform T = Model->GetComponentTransform();
 		Reach(H.ArmL, H.ForeL, H.GripL, -1.f, T); Reach(H.ArmR, H.ForeR, H.GripR, 1.f, T);
 	}

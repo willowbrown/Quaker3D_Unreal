@@ -48,6 +48,6 @@ void AQ3Preview::Tick(float Dt)
 		BodyRoot->SetRelativeLocation(FVector(0, 0, 70.f));
 	}
 	Pivot->SetRelativeRotation(FRotator(0, Yaw, 0));
-	Q3Human::PoseArms(PH, BodyRoot, 0.f);
+	Q3Human::PoseArms(PH, BodyRoot, 0.f, FParse::Param(FCommandLine::Get(), TEXT("charaim")) ? 1.f : 0.f);
 	Cap->CaptureScene();
 }

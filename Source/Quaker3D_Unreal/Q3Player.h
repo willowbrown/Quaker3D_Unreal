@@ -91,6 +91,7 @@ protected:
 	virtual void BeginPlay() override;
 private:
 	float Cool = 0.f; float BobT = 0.f; bool bInputSet = false;
+	UPROPERTY(Replicated) bool bAimUp = false; float AimUntil = 0.f, RaiseK = 0.f;
 	bool bFiring = false, bWantCloak = false, bSprinting = false;                // the server's copy of what the owner is doing
 	bool bLastFire = false, bLastSprint = false, bLastCloak = false;             // the owner's: what it told the server last
 	int32 AppliedStance = 0;
