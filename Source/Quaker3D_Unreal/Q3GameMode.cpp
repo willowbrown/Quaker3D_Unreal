@@ -548,6 +548,11 @@ void AQ3GameMode::Tick(float Dt)
 				static bool bMl = false;
 				if (!bMl && GetWorld()->GetTimeSeconds() > 6.f) { bMl = true; LocalP->TeleportTo(FVector(11800.f, 6950.f, 100.f), FRotator(0, -90.f, 0)); if (AController* Ct = LocalP->GetController()) Ct->SetControlRotation(FRotator(0, -90.f, 0)); }
 			}
+			if (IsServer() && bTeam && LocalP && FParse::Param(FCommandLine::Get(), TEXT("flaglook")))      // test flag: stand a few metres from the red flag, facing it
+			{
+				static bool bFl = false;
+				if (!bFl && GetWorld()->GetTimeSeconds() > 5.f) { bFl = true; const FVector F0 = FlagHome[0]; UE_LOG(LogTemp, Display, TEXT("Q3 FLAG0 %.0f,%.0f,%.0f  state=%d"), F0.X, F0.Y, F0.Z, FlagState[0]); LocalP->TeleportTo(F0 + FVector(0, 450.f, 100.f), FRotator(0, -90.f, 0)); if (AController* Ct = LocalP->GetController()) Ct->SetControlRotation(FRotator(0, -90.f, 0)); }
+			}
 			if (IsServer() && bTeam && FParse::Param(FCommandLine::Get(), TEXT("botlog")))      // test flag: where are the bots every 4 seconds
 			{
 				static float NextLog = 0.f; const float Tn = GetWorld()->GetTimeSeconds();

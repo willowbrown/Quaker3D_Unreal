@@ -107,7 +107,7 @@ void AQ3Flag::Init(int32 Team)
 	const FLinearColor Col = Q3Team::Color(Team);
 	Q3::Prim(this, RootComponent, 2, 0, .03f, 0, 1.7f, .006f, 1.7f, Q3::Glow(Col * .7f));
 	Q3::Prim(this, RootComponent, 2, 0, 1.3f, 0, .09f, 1.3f * .5f, .09f, FLinearColor(.75f, .75f, .8f));
-	Q3::Prim(this, RootComponent, 0, .5f, 2.15f, 0, 1.f, .75f, .05f, Q3::Glow(Col));
+	Q3::Prim(this, RootComponent, 0, .5f, 2.15f, 0, 1.f, .75f, .05f, Col * 1.1f);      // a flat team colour: the glow made it burn out to white
 	UPointLightComponent* L = NewObject<UPointLightComponent>(this);
 	L->SetupAttachment(RootComponent); L->RegisterComponent(); L->SetRelativeLocation(FVector(0, 0, 200.f));
 	L->SetIntensity(2500.f); L->SetAttenuationRadius(900.f); L->SetLightColor(Col); L->SetCastShadows(false);
@@ -387,7 +387,8 @@ void AQ3Bot::Think(float T, float Dt)
 	if (Tg && !bHasFlag && !(Q3Team::IsAttacker(Cls) && Td > 700.f) && !(Q3Team::IsSupport(Cls) && Td > Range * 1.8f))
 	{
 		FVector Flat = Tg->GetActorLocation() - Me; Flat.Z = 0.f; const FVector Fd = Flat.GetSafeNormal();
-		if (T >= CoverAt || !bHasCover) { CoverAt = T + 2.5f; bHasCover = Td > 350.f && FindCover(Me, Tg->GetActorLocation(), CoverSpot); }
+		if (bHasCover && T >= CoverMax) { bHasCover = false; CoverBan = T + 5.f; }                      // no camping: after seven seconds in cover it moves on for five
+		if (!bHasCover && T >= CoverBan && T >= CoverAt && !Q3Team::IsAttacker(Cls)) { CoverAt = T + 1.f; if (Td > 350.f && FindCover(Me, Tg->GetActorLocation(), CoverSpot)) { bHasCover = true; CoverMax = T + 7.f; } }
 		if (bHasCover) { FVector Tc = CoverSpot - Me; Tc.Z = 0.f; if (Tc.Size() > 50.f) Move = Tc.GetSafeNormal(); else bInCover = true; }
 		else {
 		if (T >= StrafeUntil) { StrafeUntil = T + .7f + FMath::FRand() * 1.2f; StrafeDir = FMath::FRand() < .5f ? -1.f : 1.f; }
