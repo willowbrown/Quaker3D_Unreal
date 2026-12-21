@@ -52,6 +52,7 @@ public:
 	UPROPERTY(Replicated) float ClassSpeed = 1.f;
 	UPROPERTY(Replicated) float RespawnIn = 0.f;                 // seconds until you come back
 	UPROPERTY(Replicated) int32 NextCls = 1;
+	UPROPERTY(Replicated) FString LookStr;                       // how this person looks (see Q3Look.h)
 	UFUNCTION() void OnRep_Cur();
 	UFUNCTION() void OnRep_Dead();
 
@@ -74,6 +75,7 @@ public:
 	// ---- remote calls
 	UFUNCTION(Server, Reliable) void ServerSetFiring(bool bOn);
 	UFUNCTION(Server, Reliable) void ServerSelect(int32 I);
+	UFUNCTION(Server, Reliable) void ServerSetLook(const FString& S);
 	UFUNCTION(Server, Reliable) void ServerSetStance(int32 S);
 	UFUNCTION(Server, Reliable) void ServerSetSprint(bool bOn);
 	UFUNCTION(Server, Reliable) void ServerSetCloak(bool bOn);
@@ -92,7 +94,7 @@ private:
 	bool bFiring = false, bWantCloak = false, bSprinting = false;                // the server's copy of what the owner is doing
 	bool bLastFire = false, bLastSprint = false, bLastCloak = false;             // the owner's: what it told the server last
 	int32 AppliedStance = 0;
-	bool bViewInit = false, bViewLocal = false; int32 BodyKey = -1;
+	bool bViewInit = false, bViewLocal = false, bLookSent = false; int32 BodyKey = -1;
 	UPROPERTY() USceneComponent* Body = nullptr;
 	UPROPERTY() USceneComponent* BodyLegL = nullptr;
 	UPROPERTY() USceneComponent* BodyLegR = nullptr;

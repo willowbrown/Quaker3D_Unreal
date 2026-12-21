@@ -1,4 +1,7 @@
 #include "Q3Hud.h"
+#include "Q3Look.h"
+#include "Q3Preview.h"
+#include "Engine/TextureRenderTarget2D.h"
 #include "Q3Common.h"
 #include "Q3Level.h"
 #include "Q3Player.h"
@@ -95,6 +98,15 @@ void AQ3Hud::Slider(const FString& Label, float X, float Y, float TrackW, float&
 
 void AQ3Hud::DrawMenu(AQ3GameMode* GM, APlayerController* PC)
 {
+	{                                                                                                         // test flags: -charpage opens the Character screen, -charlook=a_b_c sets the look
+		static bool bCp = false; FString Lk;
+		if (!bCp && FPlatformTime::Seconds() - GStartTime > 4.0 && GM->Menu == EQ3Menu::Main)
+		{
+			bCp = true;
+			if (FParse::Value(FCommandLine::Get(), TEXT("charlook="), Lk)) FQ3Look::Mine() = FQ3Look::Parse(Lk.Replace(TEXT("_"), TEXT(",")));
+			if (FParse::Param(FCommandLine::Get(), TEXT("charpage"))) GM->OpenMenu(EQ3Menu::Character);
+		}
+	}
 	const float W = Canvas->SizeX, H = Canvas->SizeY;
 	const float A0 = GM->Menu == EQ3Menu::Main ? .84f : .72f;
 	Gradient(0, 0, W, H, FLinearColor(.07f, .045f, .04f, A0), FLinearColor(.0f, .0f, .0f, A0));
@@ -102,7 +114,7 @@ void AQ3Hud::DrawMenu(AQ3GameMode* GM, APlayerController* PC)
 	{ const float Tm = (float)FPlatformTime::Seconds(); for (int32 i = 0; i < 56; i++) { const float Fx = FMath::Frac(i * .6180339f), Ph = FMath::Frac(Tm * (.025f + .02f * (i % 5)) + i * .137f); const float Px = Fx * W + FMath::Sin(Tm * .6f + i) * 24.f * Sc, Py = H * (1.05f - Ph * 1.1f), Sz = (2.f + (i % 3)) * Sc; DrawRect(FLinearColor(1.f, .5f + .25f * Fx, .12f, (1.f - Ph) * .55f), Px, Py, Sz, Sz); } }
 	const float BW = 380.f * Sc, BH = 54.f * Sc, BX = (W - BW) * .5f;
 	const FString Diffs[3] = { TEXT("Easy"), TEXT("Normal"), TEXT("Hard") };
-	float Y = H * .30f;
+	float Y = GM->Menu == EQ3Menu::Main ? H * .27f : H * .30f;
 	auto Next = [&]() { const float Cur = Y; Y += BH + 14.f * Sc; return Cur; };
 
 	switch (GM->Menu)
@@ -116,6 +128,11 @@ void AQ3Hud::DrawMenu(AQ3GameMode* GM, APlayerController* PC)
 		if (Button(TEXT("Team Battle  -  Open Field"), BX, Next(), BW, BH)) GM->OpenMenu(EQ3Menu::Class);
 		if (Button(TEXT("Multiplayer  -  LAN or IP"), BX, Next(), BW, BH)) { GM->OpenMenu(EQ3Menu::Multi); GM->LanSearch(); }
 		if (Button(TEXT("Level Select"), BX, Next(), BW, BH)) GM->OpenMenu(EQ3Menu::Levels);
+		{
+			const float Yr = Next(); FQ3Look& Lk = FQ3Look::Mine();
+			if (Button(FString::Printf(TEXT("Character: %s"), Lk.Female ? TEXT("Female") : TEXT("Male")), BX, Yr, BW * .5f - 5.f * Sc, BH)) { Lk.Female ^= 1; Lk.HairStyle = Lk.Female ? 4 : 1; FQ3Look::SaveMine(); }
+			if (Button(TEXT("Customize..."), BX + BW * .5f + 5.f * Sc, Yr, BW * .5f - 5.f * Sc, BH)) GM->OpenMenu(EQ3Menu::Character);
+		}
 		if (Button(TEXT("Options"), BX, Next(), BW, BH)) GM->OpenMenu(EQ3Menu::Options);
 		if (Button(TEXT("Quit"), BX, Next(), BW, BH)) PC->ConsoleCommand(TEXT("quit"));
 		break;
@@ -144,6 +161,35 @@ void AQ3Hud::DrawMenu(AQ3GameMode* GM, APlayerController* PC)
 		if (Button(FString::Printf(TEXT("Difficulty:  %s"), *Diffs[GM->Difficulty]), BX, Y, BW, BH)) GM->Difficulty = (GM->Difficulty + 1) % 3; Y += BH + 6.f * Sc;
 		CentredText(TEXT("Difficulty applies from the next level you load."), Y, FLinearColor(.65f, .65f, .65f), Med, .8f * Sc); Y += 60.f * Sc;
 		if (Button(TEXT("Back"), BX, Y, BW, BH)) { GM->SaveSettings(); GM->Menu = GM->MenuBack; }
+		break;
+	}
+	case EQ3Menu::Character:
+	{
+		FQ3Look& L = FQ3Look::Mine();
+		CentredText(TEXT("CREATE YOUR CHARACTER"), H * .04f, FLinearColor(1.f, .75f, .2f), Big, 1.7f * Sc);
+		const float LX = W * .5f - 600.f * Sc, TW = 230.f * Sc, BW2 = 150.f * Sc, BH2 = 40.f * Sc; float Yc = H * .14f;
+		if (Button(FString::Printf(TEXT("%s"), L.Female ? TEXT("Female") : TEXT("Male")), LX, Yc, BW2, BH2)) { L.Female ^= 1; L.HairStyle = L.Female ? 4 : 1; }
+		if (Button(FString::Printf(TEXT("Hair: %s"), FQ3Look::HairStyleName(L.HairStyle)), LX + BW2 + 8.f * Sc, Yc, BW2 + 40.f * Sc, BH2)) L.HairStyle = (L.HairStyle + 1) % FQ3Look::NHair;
+		if (Button(FString::Printf(TEXT("Hair colour: %s"), FQ3Look::HairName(L.HairCol)), LX + BW2 * 2.f + 56.f * Sc, Yc, BW2 + 70.f * Sc, BH2)) L.HairCol = (L.HairCol + 1) % FQ3Look::NHairCol;
+		Yc += BH2 + 8.f * Sc;
+		if (Button(FString::Printf(TEXT("Eyes: %s"), FQ3Look::EyeName(L.EyeCol)), LX, Yc, BW2 + 70.f * Sc, BH2)) L.EyeCol = (L.EyeCol + 1) % FQ3Look::NEye;
+		Yc += BH2 + 14.f * Sc;
+		auto Sl = [&](const TCHAR* Name, int32& V) { float F = (float)V; Slider(Name, LX, Yc, TW, F, 0.f, 100.f, FString::FromInt(FMath::RoundToInt(F))); V = FMath::RoundToInt(F); Yc += 36.f * Sc; };
+		Sl(TEXT("Skin tone"), L.Skin);
+		for (int32 i = 0; i < FQ3Look::NF; i++) Sl(FQ3Look::FaceName(i), L.F[i]);
+		const float PX = W * .5f + 40.f * Sc, PY = H * .13f, PH = H * .72f, PW = PH * 640.f / 900.f;
+		if (GM->Preview && GM->Preview->RT)
+		{
+			DrawRect(FLinearColor(0, 0, 0, .8f), PX - 3.f, PY - 3.f, PW + 6.f, PH + 6.f);
+			DrawTexture(GM->Preview->RT, PX, PY, PW, PH, 0.f, 0.f, 1.f, 1.f, FLinearColor::White, BLEND_Opaque);
+			static float LastMX = 0.f;
+			if (bDown && MX >= PX && MX <= PX + PW && MY >= PY && MY <= PY + PH) GM->Preview->Yaw += (MX - LastMX) * .6f;
+			LastMX = MX;
+			CentredText(TEXT("Drag to turn"), PY + PH + 6.f * Sc, FLinearColor(.7f, .7f, .7f), Med, .8f * Sc);
+		}
+		const float By = H - 70.f * Sc;
+		if (Button(TEXT("Randomize"), W * .5f - 300.f * Sc, By, 280.f * Sc, BH)) { const FQ3Look R = FQ3Look::Random(FMath::RandRange(1, 100000), L.Female); L.Skin = R.Skin; L.HairStyle = R.HairStyle; L.HairCol = R.HairCol; L.EyeCol = R.EyeCol; for (int32 i = 0; i < FQ3Look::NF; i++) L.F[i] = R.F[i]; }
+		if (Button(TEXT("Done"), W * .5f + 20.f * Sc, By, 280.f * Sc, BH)) { FQ3Look::SaveMine(); GM->Menu = GM->MenuBack; if (GM->Preview) GM->Preview->bShow = false; }
 		break;
 	}
 	case EQ3Menu::Levels:

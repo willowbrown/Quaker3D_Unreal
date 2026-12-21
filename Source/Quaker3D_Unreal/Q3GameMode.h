@@ -8,7 +8,7 @@
 class UInstancedStaticMeshComponent;
 class AQ3Flag;
 
-enum class EQ3Menu : uint8 { None, Main, Pause, Options, Levels, Class, Over, Multi };
+enum class EQ3Menu : uint8 { None, Main, Pause, Options, Levels, Class, Over, Multi, Character };
 
 // Holds the walls, floors, ceilings and stairs of one dungeon as instanced meshes.
 UCLASS()
@@ -90,6 +90,7 @@ public:
 	double MenuClosedAt = 0.0;
 	float Sens = 0.09f, Fov = 100.f, MasterVol = .8f, FxVol = 1.f, MusicVol = .4f, AimStrength = .5f; bool bInvertY = false;
 	void OpenMenu(EQ3Menu M);
+	UPROPERTY() class AQ3Preview* Preview = nullptr;          // the character screen's picture
 	void CloseMenu();
 	void OnEscape();
 	void StartGame(int32 Index);                              // single player or host: co-op on level Index

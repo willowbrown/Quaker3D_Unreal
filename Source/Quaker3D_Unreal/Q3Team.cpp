@@ -2,6 +2,7 @@
 #include "Q3Trees.h"
 #include "Q3Common.h"
 #include "Q3Human.h"
+#include "Q3Look.h"
 #include "Q3GameMode.h"
 #include "Q3Player.h"
 #include "Q3Enemy.h"
@@ -138,7 +139,7 @@ AQ3Bot::AQ3Bot()
 void AQ3Bot::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
-	DOREPLIFETIME(AQ3Bot, Team); DOREPLIFETIME(AQ3Bot, Cls); DOREPLIFETIME(AQ3Bot, bDead); DOREPLIFETIME(AQ3Bot, bHasFlag); DOREPLIFETIME(AQ3Bot, bCloak);
+	DOREPLIFETIME(AQ3Bot, Team); DOREPLIFETIME(AQ3Bot, Cls); DOREPLIFETIME(AQ3Bot, LookSeed); DOREPLIFETIME(AQ3Bot, bDead); DOREPLIFETIME(AQ3Bot, bHasFlag); DOREPLIFETIME(AQ3Bot, bCloak);
 }
 
 void AQ3Bot::OnRep_Look() { if (!Model) BuildModel(); }
@@ -153,13 +154,13 @@ void AQ3Bot::BuildModel()
 {
 	const FLinearColor TC = Q3Team::Color(Team), CC = Q3Team::Class(Cls).Color;
 	Model = Q3::Pivot(this, GetCapsuleComponent(), 0, 0, 0);
-	const Q3Human::FHuman H = Q3Human::Build(this, Model, TC, CC, Cls, Cls * 5 + Team * 3, &Parts);
+	const Q3Human::FHuman H = Q3Human::Build(this, Model, TC, CC, Cls, FQ3Look::Random(LookSeed), Cls == 1 || Cls == 4 || Cls == 5, &Parts);
 	LegL = H.LegL; LegR = H.LegR; ArmL = H.ArmL; ArmR = H.ArmR; GunMesh = H.Gun;
 }
 
 void AQ3Bot::Setup(int32 InTeam, int32 InCls)
 {
-	Team = InTeam; Cls = InCls;
+	Team = InTeam; Cls = InCls; if (!LookSeed) LookSeed = FMath::RandRange(1, 1000000);
 	if (!Model) BuildModel();
 	Respawn();
 }

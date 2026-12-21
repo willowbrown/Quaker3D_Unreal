@@ -3,6 +3,8 @@
 #include "Q3Player.h"
 #include "Q3Enemy.h"
 #include "Q3Pickup.h"
+#include "Q3Preview.h"
+#include "Q3Look.h"
 #include "Q3Secret.h"
 #include "Q3Door.h"
 #include "Engine/ExponentialHeightFog.h"
@@ -309,8 +311,10 @@ void AQ3GameMode::Init(const FString& Options)
 // ---- menu flow
 void AQ3GameMode::OpenMenu(EQ3Menu M)
 {
-	if (M == EQ3Menu::Options || M == EQ3Menu::Levels || M == EQ3Menu::Multi) { if (Menu == EQ3Menu::Main || Menu == EQ3Menu::Pause) MenuBack = Menu; }
+	if (M == EQ3Menu::Options || M == EQ3Menu::Levels || M == EQ3Menu::Multi || M == EQ3Menu::Character) { if (Menu == EQ3Menu::Main || Menu == EQ3Menu::Pause) MenuBack = Menu; }
 	Menu = M;
+	if (M == EQ3Menu::Character && !Preview && GetWorld()) { Preview = GetWorld()->SpawnActor<AQ3Preview>(); if (Preview) Preview->Setup(); }
+	if (Preview) Preview->bShow = M == EQ3Menu::Character;
 }
 void AQ3GameMode::CloseMenu() { Menu = EQ3Menu::None; MenuClosedAt = FPlatformTime::Seconds(); SaveSettings(); }
 bool AQ3GameMode::JustClosedMenu() const { return FPlatformTime::Seconds() - MenuClosedAt < .35; }
@@ -321,6 +325,7 @@ void AQ3GameMode::OnEscape()
 	case EQ3Menu::None: OpenMenu(EQ3Menu::Pause); break;
 	case EQ3Menu::Pause: CloseMenu(); break;
 	case EQ3Menu::Options: case EQ3Menu::Levels: case EQ3Menu::Multi: SaveSettings(); Menu = MenuBack; break;
+	case EQ3Menu::Character: FQ3Look::SaveMine(); Menu = MenuBack; if (Preview) Preview->bShow = false; break;
 	case EQ3Menu::Class: if (bTeam) CloseMenu(); else Menu = EQ3Menu::Main; break;
 	default: break;
 	}
@@ -541,7 +546,7 @@ void AQ3GameMode::Tick(float Dt)
 			if (IsServer() && bTeam && LocalP && FParse::Param(FCommandLine::Get(), TEXT("mirrorlook")))      // test flag: stand in the town hall facing its mirror
 			{
 				static bool bMl = false;
-				if (!bMl && GetWorld()->GetTimeSeconds() > 6.f) { bMl = true; LocalP->TeleportTo(FVector(11800.f, 8000.f, 100.f), FRotator(0, -90.f, 0)); if (AController* Ct = LocalP->GetController()) Ct->SetControlRotation(FRotator(0, -90.f, 0)); }
+				if (!bMl && GetWorld()->GetTimeSeconds() > 6.f) { bMl = true; LocalP->TeleportTo(FVector(11800.f, 7250.f, 100.f), FRotator(0, -90.f, 0)); if (AController* Ct = LocalP->GetController()) Ct->SetControlRotation(FRotator(0, -90.f, 0)); }
 			}
 			if (IsServer() && bTeam && FParse::Param(FCommandLine::Get(), TEXT("botlog")))      // test flag: where are the bots every 4 seconds
 			{

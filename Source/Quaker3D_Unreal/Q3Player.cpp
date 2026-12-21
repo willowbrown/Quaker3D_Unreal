@@ -2,6 +2,7 @@
 #include "Q3Secret.h"
 #include "Q3GunModel.h"
 #include "Q3Human.h"
+#include "Q3Look.h"
 #include "Q3Common.h"
 #include "Q3Enemy.h"
 #include "Q3Rocket.h"
@@ -75,7 +76,7 @@ void AQ3Player::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetim
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(AQ3Player, bHasKey); DOREPLIFETIME(AQ3Player, Health); DOREPLIFETIME(AQ3Player, MaxHealth); DOREPLIFETIME(AQ3Player, ArmorTier); DOREPLIFETIME(AQ3Player, Cur);
 	DOREPLIFETIME(AQ3Player, bDead); DOREPLIFETIME(AQ3Player, Team); DOREPLIFETIME(AQ3Player, Cls); DOREPLIFETIME(AQ3Player, Kills); DOREPLIFETIME(AQ3Player, Deaths);
-	DOREPLIFETIME(AQ3Player, bHasFlag); DOREPLIFETIME(AQ3Player, bCloak);
+	DOREPLIFETIME(AQ3Player, bHasFlag); DOREPLIFETIME(AQ3Player, bCloak); DOREPLIFETIME(AQ3Player, LookStr);
 	DOREPLIFETIME_CONDITION(AQ3Player, Stance, COND_SkipOwner);
 	DOREPLIFETIME_CONDITION(AQ3Player, Armor, COND_OwnerOnly); DOREPLIFETIME_CONDITION(AQ3Player, bHas, COND_OwnerOnly); DOREPLIFETIME_CONDITION(AQ3Player, Ammo, COND_OwnerOnly);
 	DOREPLIFETIME_CONDITION(AQ3Player, CloakE, COND_OwnerOnly); DOREPLIFETIME_CONDITION(AQ3Player, ClassSpeed, COND_OwnerOnly);
@@ -111,6 +112,8 @@ void AQ3Player::ApplyMoveParams()
 	JumpMaxCount = (GM && GM->bTeam && Cls == 0) ? 2 : 1;
 }
 
+static int32 BodyKeyOf(bool bT, int32 Team, int32 Cls, int32 Pid, const FString& Look) { return (int32)HashCombine(GetTypeHash(Look), (uint32)((bT ? 1000 : 0) + Team * 100 + Cls + Pid * 10000)); }
+
 // ------------------------------------------------------------------ how you look to others
 void AQ3Player::BuildBody()
 {
@@ -121,9 +124,10 @@ void AQ3Player::BuildBody()
 	const FLinearColor TC = bT ? Q3Team::Color(Team) : FLinearColor::MakeFromHSV8((uint8)((Pid * 53) % 256), 200, 220), CC = bT ? Q3Team::Class(Cls).Color : TC;
 	const FLinearColor Skin(.8f, .6f, .45f), Dark(.12f, .12f, .14f), Pants = TC * .45f;
 	Body = Q3::Pivot(this, GetCapsuleComponent(), 0, 0, 0);
-	const Q3Human::FHuman H = Q3Human::Build(this, Body, TC, CC, Cls, Pid * 7 + Team, nullptr);
-	BodyLegL = H.LegL; BodyLegR = H.LegR; H.ArmR->SetRelativeRotation(FRotator(-70.f, 0, 0));
-	BodyKey = ((GM && GM->bTeam) ? 1000 : 0) + Team * 100 + Cls + Pid * 10000;
+	const FQ3Look Lk = LookStr.IsEmpty() ? FQ3Look::Random(Pid * 7 + 3) : FQ3Look::Parse(LookStr);
+	const Q3Human::FHuman H = Q3Human::Build(this, Body, TC, CC, Cls, Lk, bT && (Cls == 1 || Cls == 4 || Cls == 5), nullptr);
+	BodyKey = BodyKeyOf(bT, Team, Cls, Pid, LookStr);
+	BodyKey = ((GM && GM->bTeam) ? 1000 : 0) + Team * 100 + Cls + Pid * 10000 + (int32)(GetTypeHash(LookStr) & 0xFFFF) * 100000;
 }
 
 void AQ3Player::UpdateView()
@@ -140,11 +144,12 @@ void AQ3Player::UpdateView()
 	}
 	if (bLocal && GunModels.Num() == 0) { for (int32 w = 0; w < Q3Weapons::Count; w++) { USceneComponent* M = Q3Gun::Build(this, Gun, w, true); M->SetVisibility(false, true); GunModels.Add(M); } GunShown = -1; }
 	if (bLocal && GunShown != Cur) { if (GunModels.IsValidIndex(GunShown)) GunModels[GunShown]->SetVisibility(false, true); GunShown = Cur; if (GunModels.IsValidIndex(Cur)) GunModels[Cur]->SetVisibility(true, true); }
+	if (bLocal && !bLookSent) { bLookSent = true; LookStr = FQ3Look::Mine().ToStr(); if (!HasAuthority()) ServerSetLook(LookStr); }
 	if (bLocal && !AQ3Mirror::bAny) { if (Body) Body->SetVisibility(false, true); return; }
 	// with a mirror in the level the local player has a body too, drawn for the mirror camera only (the player's own eyes do not see it)
 	AQ3GameMode* GM = AQ3GameMode::Get(GetWorld());
-	const int32 Pid = GetPlayerState() ? GetPlayerState()->GetPlayerId() : 0;
-	const int32 Key = ((GM && GM->bTeam) ? 1000 : 0) + Team * 100 + Cls + Pid * 10000;
+	const int32 Pid = GetPlayerState() ? GetPlayerState()->GetPlayerId() : 0; (void)Pid;
+	const int32 Key = BodyKeyOf(GM && GM->bTeam, Team, Cls, Pid, LookStr);
 	if (!Body || Key != BodyKey) { BuildBody(); if (bLocal) { TArray<USceneComponent*> Kids; Body->GetChildrenComponents(true, Kids); for (USceneComponent* K : Kids) if (UPrimitiveComponent* Pc = Cast<UPrimitiveComponent>(K)) Pc->SetOwnerNoSee(true); } }
 	const AQ3Player* Me = Cast<AQ3Player>(UGameplayStatics::GetPlayerPawn(this, 0));
 	const bool bHide = bCloak && GM && GM->bTeam && (!Me || Me->Team != Team);
@@ -286,6 +291,7 @@ void AQ3Player::Tick(float Dt)
 // ------------------------------------------------------------------ remote calls
 void AQ3Player::ServerSetFiring_Implementation(bool bOn) { bFiring = bOn && !bDead; }
 void AQ3Player::ServerSelect_Implementation(int32 I) { Select(I); }
+void AQ3Player::ServerSetLook_Implementation(const FString& S) { LookStr = S.Left(80); }
 void AQ3Player::ServerSetStance_Implementation(int32 S) { SetStance(S); }
 void AQ3Player::ServerSetSprint_Implementation(bool bOn) { bSprinting = bOn; }
 void AQ3Player::ServerSetCloak_Implementation(bool bOn) { bWantCloak = bOn && Cls == 8; }
