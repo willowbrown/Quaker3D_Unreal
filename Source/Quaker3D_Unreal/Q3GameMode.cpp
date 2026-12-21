@@ -532,11 +532,11 @@ void AQ3GameMode::Tick(float Dt)
 				static float NextLog = 0.f; const float Tn = GetWorld()->GetTimeSeconds();
 				if (Tn >= NextLog)
 				{
-					NextLog = Tn + 4.f; int32 NB = 0, NP = 0;
+					NextLog = Tn + 4.f; int32 NB = 0, NP = 0; float MaxZ = 0.f;
 					for (TActorIterator<AQ3Player> It(GetWorld()); It; ++It) NP++;
-					for (TActorIterator<AQ3Bot> It(GetWorld()); It; ++It) { NB++; if (NB <= 3) UE_LOG(LogTemp, Display, TEXT("Q3 BOT t=%.0f team=%d cls=%d pos=%.0f,%.0f dead=%d"), Tn, It->Team, It->Cls, It->GetActorLocation().X, It->GetActorLocation().Y, It->bDead ? 1 : 0); }
+					for (TActorIterator<AQ3Bot> It(GetWorld()); It; ++It) { NB++; if (!It->bDead) MaxZ = FMath::Max(MaxZ, It->GetActorLocation().Z); if (NB <= 3) UE_LOG(LogTemp, Display, TEXT("Q3 BOT t=%.0f team=%d cls=%d pos=%.0f,%.0f dead=%d"), Tn, It->Team, It->Cls, It->GetActorLocation().X, It->GetActorLocation().Y, It->bDead ? 1 : 0); }
 					int32 NArm = 0, NAll = 0; for (TActorIterator<AQ3Pickup> It(GetWorld()); It; ++It) { NAll++; if (It->Code >= TEXT('a') && It->Code <= TEXT('f')) NArm++; }
-					UE_LOG(LogTemp, Display, TEXT("Q3 BOTS t=%.0f bots=%d players=%d pickups=%d armor=%d"), Tn, NB, NP, NAll, NArm);
+					UE_LOG(LogTemp, Display, TEXT("Q3 BOTS t=%.0f bots=%d players=%d pickups=%d armor=%d maxZ=%.0f"), Tn, NB, NP, NAll, NArm, MaxZ);
 				}
 			}
 		if (LocalP && FParse::Param(FCommandLine::Get(), TEXT("savetest")))

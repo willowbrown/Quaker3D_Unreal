@@ -169,7 +169,7 @@ void AQ3Bot::Respawn()
 {
 	AQ3GameMode* GM = AQ3GameMode::Get(GetWorld());
 	const FQ3Class& C = Q3Team::Class(Cls);
-	bDead = false; Health = (float)C.Hp; Armor = C.ArmorTier >= 0 ? (float)Q3Armors::Get(C.ArmorTier).Points : 0.f; ArmorTier = C.ArmorTier;
+	bHaveGround = false; bDead = false; Health = (float)C.Hp; Armor = C.ArmorTier >= 0 ? (float)Q3Armors::Get(C.ArmorTier).Points : 0.f; ArmorTier = C.ArmorTier;
 	CloakE = 6.f; bCloak = false; bHasFlag = false; NextShot = 0.f; ++Seq; Target.Reset(); bHasSpot = false;
 	for (int32 i = 0; i < 10; i++) { bHas[i] = false; Ammo[i] = 0; }
 	for (int32 i = 0; i < C.Guns.Num(); i++) { bHas[C.Guns[i]] = true; Ammo[C.Guns[i]] = C.Ammo[i]; }
@@ -230,7 +230,7 @@ void AQ3Bot::FireAt(const FVector& To, int32 W, float D)
 	{
 		FActorSpawnParameters SP; SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 		const FVector Dir = FMath::VRandCone(Base, FMath::DegreesToRadians(2.f + D / 700.f));
-		if (AQ3Rocket* R = GetWorld()->SpawnActor<AQ3Rocket>(Muzzle, Dir.Rotation(), SP)) { R->Shooter = this; R->Vel = Dir * 2400.f; R->Weapon = W; R->RadMul = Cls == 3 ? 1.35f : 1.f; R->DmgMul = (Cls == 3 ? 1.3f : 1.f) * DmgScale; }
+		if (AQ3Rocket* R = GetWorld()->SpawnActor<AQ3Rocket>(Muzzle, Dir.Rotation(), SP)) { R->Shooter = this; R->Vel = Dir * 7500.f; R->Weapon = W; R->RadMul = Cls == 3 ? 1.35f : 1.f; R->DmgMul = (Cls == 3 ? 1.3f : 1.f) * DmgScale; }
 		if (W != 7 && Ammo[W] > 0) Ammo[W]--;
 		return;
 	}
@@ -379,6 +379,16 @@ void AQ3Bot::Think(float T, float Dt)
 		LastPos = Me;
 	}
 	if (T < SideUntil && Move.SizeSquared() > .01f) { const FVector M = Move.GetSafeNormal(); Move = FVector(-M.Y, M.X, 0.f) * SideDir + M * .3f; }
+	{                                                                                                // bots never climb the stairs: they do not step into a stair cell, and one that still ends up on a stair or roof is put back on the ground
+		auto OnStair = [&](const FVector& Pt) { return GM->Lvl.At((int32)(Pt.X / Q3::Cell), (int32)(Pt.Y / Q3::Cell)) == TEXT('='); };
+		if (OnStair(Me) || Me.Z > 230.f) { if (bHaveGround) { TeleportTo(LastGround, GetActorRotation()); GetCharacterMovement()->Velocity = FVector::ZeroVector; } return; }
+		LastGround = Me; bHaveGround = true;
+		if (Move.SizeSquared() > .001f)
+		{
+			const FVector D = Move.GetSafeNormal(), Pp(-D.Y, D.X, 0.f); const float Ahead = Q3::Cell * .75f;
+			if (OnStair(Me + D * Ahead)) Move = !OnStair(Me + Pp * Ahead) ? Pp : !OnStair(Me - Pp * Ahead) ? -Pp : FVector::ZeroVector;
+		}
+	}
 	if (Move.SizeSquared() > .001f) AddMovementInput(Move.SizeSquared() > 1.f ? Move.GetSafeNormal() : Move, 1.f);
 
 	if (Cls == 8)                                                                                    // cloak: invisible while sneaking, visible when it has to shoot

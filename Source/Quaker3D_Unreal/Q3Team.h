@@ -69,7 +69,7 @@ public:
 private:
 	int32 Ammo[10] = { 0 }; bool bHas[10] = { false };
 	float NextThink = 0.f, NextShot = 0.f, RespawnAt = 0.f, StrafeUntil = 0.f, StrafeDir = 1.f, SawAt = 0.f, SideUntil = 0.f, SideDir = 1.f, CheckAt = 0.f, AmmoAt = 0.f, WalkT = 0.f, SpotAt = 0.f;
-	int32 TargetKind = 0; TWeakObjectPtr<AActor> Target; FVector Goal = FVector::ZeroVector, Spot = FVector::ZeroVector, LastPos = FVector::ZeroVector; bool bHasSpot = false, bPassedVia = false; int32 ViaSeq = -1, Seq = 0;
+	int32 TargetKind = 0; TWeakObjectPtr<AActor> Target; FVector Goal = FVector::ZeroVector, Spot = FVector::ZeroVector, LastPos = FVector::ZeroVector, LastGround = FVector::ZeroVector; bool bHaveGround = false; bool bHasSpot = false, bPassedVia = false; int32 ViaSeq = -1, Seq = 0;
 	UPROPERTY() TArray<UStaticMeshComponent*> Parts;
 	UPROPERTY() USceneComponent* Model = nullptr;
 	UPROPERTY() USceneComponent* LegL = nullptr; UPROPERTY() USceneComponent* LegR = nullptr;

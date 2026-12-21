@@ -335,7 +335,7 @@ void AQ3Player::FireServer()
 	case 1:
 	{
 		FActorSpawnParameters SP; SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-		if (AQ3Rocket* R = GetWorld()->SpawnActor<AQ3Rocket>(Muzzle, Fwd.Rotation(), SP)) { R->Shooter = this; R->Vel = Fwd * 2600.f; R->Weapon = Cur; }
+		if (AQ3Rocket* R = GetWorld()->SpawnActor<AQ3Rocket>(Muzzle, Fwd.Rotation(), SP)) { R->Shooter = this; R->Vel = Fwd * 8000.f; R->Weapon = Cur; }
 		break;
 	}
 	case 2: HitScan(Muzzle, From, Fwd, 30000.f, Dmg(), true, W.Color); break;
