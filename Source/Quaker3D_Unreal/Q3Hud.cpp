@@ -378,6 +378,7 @@ void AQ3Hud::DrawHUD()
 	Shadow(FString::Printf(TEXT("Level %d  -  %s%s"), GM->LevelIndex + 1, Q3Levels::Names[GM->LevelIndex], GM->Lvl.bStairs ? (bUpstairs ? TEXT("   (upper floor)") : TEXT("   (ground floor)")) : TEXT("")), Gold, 24.f * S, 18.f * S, Big, S);
 	Shadow(FString::Printf(TEXT("Enemies left: %d"), GM->Alive), White, 24.f * S, 56.f * S, Med, S);
 	if (GM->SecretsTotal > 0) Shadow(FString::Printf(TEXT("Secrets: %d / %d"), GM->SecretsFound, GM->SecretsTotal), GM->SecretsFound >= GM->SecretsTotal ? Gold : White, 24.f * S, 86.f * S, Med, .85f * S);
+	if (P->bHasKey) Shadow(TEXT("GOLD KEY"), Gold, 24.f * S, 112.f * S, Med, .85f * S);
 	}
 
 	// boss health bar

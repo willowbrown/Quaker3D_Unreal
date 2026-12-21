@@ -72,7 +72,7 @@ AQ3Player::AQ3Player()
 void AQ3Player::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
-	DOREPLIFETIME(AQ3Player, Health); DOREPLIFETIME(AQ3Player, MaxHealth); DOREPLIFETIME(AQ3Player, ArmorTier); DOREPLIFETIME(AQ3Player, Cur);
+	DOREPLIFETIME(AQ3Player, bHasKey); DOREPLIFETIME(AQ3Player, Health); DOREPLIFETIME(AQ3Player, MaxHealth); DOREPLIFETIME(AQ3Player, ArmorTier); DOREPLIFETIME(AQ3Player, Cur);
 	DOREPLIFETIME(AQ3Player, bDead); DOREPLIFETIME(AQ3Player, Team); DOREPLIFETIME(AQ3Player, Cls); DOREPLIFETIME(AQ3Player, Kills); DOREPLIFETIME(AQ3Player, Deaths);
 	DOREPLIFETIME(AQ3Player, bHasFlag); DOREPLIFETIME(AQ3Player, bCloak);
 	DOREPLIFETIME_CONDITION(AQ3Player, Stance, COND_SkipOwner);
@@ -444,6 +444,13 @@ bool AQ3Player::GiveItem(TCHAR C)
 
 bool AQ3Player::GiveItemInner(TCHAR C)
 {
+	if (C == TEXT('k'))
+	{
+		if (bHasKey) return false;
+		bHasKey = true;
+		if (AQ3GameMode* GM = AQ3GameMode::Get(GetWorld())) GM->Say(TEXT("GOLD KEY"));
+		return true;
+	}
 	if (C == TEXT('H')) { if (Health >= MaxHealth) return false; Health = FMath::Min(MaxHealth, Health + 25.f); return true; }
 	if (C == TEXT('A'))
 	{

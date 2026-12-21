@@ -79,6 +79,7 @@ public:
 	void RestartLevel() { if (GameKind == 2) StartTeam(0); else LoadLevel(LevelIndex, true, GameKind); }
 	void NextLevel() { LoadLevel((LevelIndex + 1) % Q3Levels::Count, false, GameKind); }
 	void SecretFound();
+	void Say(const FString& S);                 // a message in the middle of the screen (everybody in a network game)
 	void EnemyDied() { Alive = FMath::Max(0, Alive - 1); Kills++; }
 	FVector FlowDir(const FVector& From) const;      // unit direction (in the plane) along the shortest path to the nearest player, across stairs too
 	FQ3Level Lvl;

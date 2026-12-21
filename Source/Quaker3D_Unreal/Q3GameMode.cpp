@@ -4,6 +4,7 @@
 #include "Q3Enemy.h"
 #include "Q3Pickup.h"
 #include "Q3Secret.h"
+#include "Q3Door.h"
 #include "Engine/ExponentialHeightFog.h"
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Q3Rocket.h"
@@ -86,6 +87,11 @@ void AQ3LevelActor::Build(const FQ3Level& L)
 	};
 	auto Slab = [&](UInstancedStaticMeshComponent* C, const FVector& At) { C->AddInstance(FTransform(FRotator::ZeroRotator, At, FVector(K, K, .2f))); };
 	const float WallTopLow = Q3::UpZ;                       // the lower walls reach the underside of the upper floor's top, so there is no gap
+	if (GetNetMode() != NM_Client) for (const FIntPoint& Dr : L.DoorCells)
+	{
+		FActorSpawnParameters SP; SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		if (AQ3LockedDoor* D = GetWorld()->SpawnActor<AQ3LockedDoor>(Q3::CellCentre(Dr.X, Dr.Y, WallTopLow * .5f), FRotator::ZeroRotator, SP)) D->Init(L.Level, WallTopLow);
+	}
 	if (GetNetMode() != NM_Client) for (const FIntPoint& Sw : L.SecretWalls)
 	{
 		FActorSpawnParameters SP; SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
@@ -110,7 +116,7 @@ void AQ3LevelActor::Build(const FQ3Level& L)
 			{
 				bool Edge = false;
 				for (int32 dy = -1; dy <= 1 && !Edge; dy++) for (int32 dx = -1; dx <= 1; dx++) if (!L.Solid(X + dx, Y + dy)) { Edge = true; break; }
-				if (Edge && !L.IsSecret(X, Y)) Walls->AddInstance(FTransform(FRotator::ZeroRotator, C + FVector(0, 0, WallTopLow * .5f), FVector(K, K, WallTopLow / 100.f)));
+				if (Edge && !L.IsSecret(X, Y) && !L.IsDoor(X, Y)) Walls->AddInstance(FTransform(FRotator::ZeroRotator, C + FVector(0, 0, WallTopLow * .5f), FVector(K, K, WallTopLow / 100.f)));
 			}
 			if (!L.bStairs) continue;
 			// ---- upper floor
@@ -125,7 +131,7 @@ void AQ3LevelActor::Build(const FQ3Level& L)
 			{
 				bool Edge = false;
 				for (int32 dy = -1; dy <= 1 && !Edge; dy++) for (int32 dx = -1; dx <= 1; dx++) if (L.UAt(X + dx, Y + dy) != TEXT('#')) { Edge = true; break; }
-				if (Edge && !L.IsSecret(X, Y)) Walls->AddInstance(FTransform(FRotator::ZeroRotator, C + FVector(0, 0, Q3::UpZ + (Q3::UpTop - Q3::UpZ) * .5f), FVector(K, K, (Q3::UpTop - Q3::UpZ) / 100.f)));
+				if (Edge && !L.IsSecret(X, Y) && !L.IsDoor(X, Y)) Walls->AddInstance(FTransform(FRotator::ZeroRotator, C + FVector(0, 0, Q3::UpZ + (Q3::UpTop - Q3::UpZ) * .5f), FVector(K, K, (Q3::UpTop - Q3::UpZ) / 100.f)));
 			}
 		}
 	for (const FQ3Link& Lk : L.Links) BuildLink(Lk);
@@ -362,6 +368,8 @@ void AQ3GameMode::ClearActors()
 	for (TActorIterator<AQ3Enemy> It(GetWorld()); It; ++It) It->Destroy();
 	for (TActorIterator<AQ3Pickup> It(GetWorld()); It; ++It) It->Destroy();
 	for (TActorIterator<AQ3SecretWall> It(GetWorld()); It; ++It) It->Destroy();
+	for (TActorIterator<AQ3LockedDoor> It(GetWorld()); It; ++It) It->Destroy();
+	for (TActorIterator<AQ3Player> It(GetWorld()); It; ++It) It->bHasKey = false;
 	for (TActorIterator<AQ3Rocket> It(GetWorld()); It; ++It) It->Destroy();
 	for (TActorIterator<AQ3Bot> It(GetWorld()); It; ++It) It->Destroy();
 	for (TActorIterator<AQ3Flag> It(GetWorld()); It; ++It) It->Destroy();
@@ -461,7 +469,7 @@ void AQ3GameMode::LoadLevel(int32 Index, bool bResetPlayer, int32 Kind)
 	BuildLocal();
 	FillWorld(Index);
 	SecretsTotal = Lvl.SecretWalls.Num();
-	UE_LOG(LogTemp, Display, TEXT("Q3 level %d size=%d stairs=%d links=%d enemies=%d kind=%d secrets=%d"), Index + 1, Lvl.Size, Lvl.bStairs ? 1 : 0, Lvl.Links.Num(), TotalEnemies, Kind, Lvl.SecretWalls.Num());
+	UE_LOG(LogTemp, Display, TEXT("Q3 level %d size=%d stairs=%d links=%d enemies=%d kind=%d secrets=%d doors=%d"), Index + 1, Lvl.Size, Lvl.bStairs ? 1 : 0, Lvl.Links.Num(), TotalEnemies, Kind, Lvl.SecretWalls.Num(), Lvl.DoorCells.Num());
 	++SetupSeq;
 	int32 N = 0;
 	for (TActorIterator<AQ3Player> It(GetWorld()); It; ++It, ++N)
@@ -536,6 +544,24 @@ void AQ3GameMode::Tick(float Dt)
 			{
 				const FVector From = Q3::CellCentre(W.X - Dx[D], W.Y - Dy[D], 100.f) - FVector(Dx[D], Dy[D], 0.f) * 120.f, To = Q3::CellCentre(W.X, W.Y, 100.f);
 				if (APawn* Me = UGameplayStatics::GetPlayerPawn(this, 0)) { Me->SetActorLocation(From); if (AController* C = Me->GetController()) C->SetControlRotation((To - From).Rotation()); }
+				break;
+			}
+		}
+		static bool bDoorLook = false;
+		if (!bDoorLook && T2 > 3.f && Lvl.DoorCells.Num() > 0 && FParse::Param(FCommandLine::Get(), TEXT("doorlook")))
+		{
+			bDoorLook = true; const FIntPoint W = Lvl.DoorCells[0];
+			{ int32 Keys = 0, Prizes = 0; for (TActorIterator<AQ3Pickup> Pk(GetWorld()); Pk; ++Pk) { if (Pk->Code == TEXT('k')) { Keys++; UE_LOG(LogTemp, Display, TEXT("Q3 key at cell %d,%d"), (int32)(Pk->GetActorLocation().X / Q3::Cell), (int32)(Pk->GetActorLocation().Y / Q3::Cell)); } const int32 PX = (int32)(Pk->GetActorLocation().X / Q3::Cell), PY = (int32)(Pk->GetActorLocation().Y / Q3::Cell); if (FMath::Abs(PX - W.X) + FMath::Abs(PY - W.Y) <= 3 && Pk->Code != TEXT('k')) Prizes++; } UE_LOG(LogTemp, Display, TEXT("Q3 vault: door at %d,%d keys=%d pickups near door=%d"), W.X, W.Y, Keys, Prizes); }
+			static const int32 Dx[4] = { 1, -1, 0, 0 }, Dy[4] = { 0, 0, 1, -1 };
+			for (int32 D = 0; D < 4; D++) if (Lvl.At(W.X - Dx[D], W.Y - Dy[D]) == TEXT('.'))
+			{
+				const FVector From = Q3::CellCentre(W.X - Dx[D], W.Y - Dy[D], 100.f) - FVector(Dx[D], Dy[D], 0.f) * 60.f, To = Q3::CellCentre(W.X, W.Y, 100.f);
+				if (AQ3Player* Me = Cast<AQ3Player>(UGameplayStatics::GetPlayerPawn(this, 0)))
+				{
+					if (FParse::Param(FCommandLine::Get(), TEXT("givekey"))) Me->bHasKey = true;
+					Me->SetActorLocation(From + FVector(Dx[D], Dy[D], 0.f) * 180.f);
+					if (AController* C = Me->GetController()) C->SetControlRotation((To - From).Rotation());
+				}
 				break;
 			}
 		}
@@ -879,7 +905,11 @@ void AQ3GameMode::LanTick()
 void AQ3GameMode::SecretFound()
 {
 	++SecretsFound;
-	const FString S = FString::Printf(TEXT("SECRET FOUND  (%d / %d)"), SecretsFound, SecretsTotal);
-	if (IsNetGame()) Announce(S); else { SaveMsg = S; SaveMsgUntil = FPlatformTime::Seconds() + 3.5; }
+	Say(FString::Printf(TEXT("SECRET FOUND  (%d / %d)"), SecretsFound, SecretsTotal));
 	Q3Sfx::Play2D(GetWorld(), Q3Sfx::PickArmor, 1.f);
+}
+
+void AQ3GameMode::Say(const FString& S)
+{
+	if (IsNetGame()) Announce(S); else { SaveMsg = S; SaveMsgUntil = FPlatformTime::Seconds() + 3.5; }
 }

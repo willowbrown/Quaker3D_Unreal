@@ -17,6 +17,7 @@ struct FQ3Level
 	bool bStairs = false;
 	TArray<TCHAR> G, U;        // Size * Size each, index y * Size + x
 	TArray<FQ3Link> Links;
+	TArray<FIntPoint> DoorCells;          // locked vault doors: a gold key opens each, the prize sits two cells behind
 	TArray<FIntPoint> SecretWalls;        // wall cells that are really cracked walls (shoot them open); the alcove prize is one cell behind each
 	// Open Field (Team Battle): 60 x 40 cells padded with rock to a square. ',' is floor inside a building (it gets a roof), 'R'/'U' the Red/Blue flag, 'r'/'u' spawn points.
 	bool bOutdoor = false; TArray<bool> Roof; TArray<FQ3Crate> Crates; TArray<FIntPoint> Spawn[2]; FIntPoint FlagCell[2];
@@ -28,6 +29,7 @@ struct FQ3Level
 	bool UWalkable(int32 X, int32 Y) const { const TCHAR C = UAt(X, Y); return C != TEXT('#') && C != TEXT('w'); }      // upper floor, on foot
 	bool Solid(int32 X, int32 Y) const { return At(X, Y) == TEXT('#'); }
 	bool IsSecret(int32 X, int32 Y) const { for (const FIntPoint& P : SecretWalls) if (P.X == X && P.Y == Y) return true; return false; }
+	bool IsDoor(int32 X, int32 Y) const { for (const FIntPoint& P : DoorCells) if (P.X == X && P.Y == Y) return true; return false; }
 };
 
 namespace Q3Levels

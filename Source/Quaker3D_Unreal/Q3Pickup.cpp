@@ -30,6 +30,7 @@ void AQ3Pickup::Init(TCHAR C)
 	FLinearColor Col(1.f, 1.f, 1.f); float S = .4f;
 	if (C == 'H') Col = FLinearColor(.9f, .1f, .1f);
 	else if (C == 'A') Col = FLinearColor(.9f, .75f, .1f);
+	else if (C == 'k') { Col = FLinearColor(1.f, .75f, .1f) * 2.f; S = .45f; }
 	else if (C >= 'a' && C <= 'f') { Col = Q3Armors::Get(C - 'a').Color; S = .5f; }
 	else if (C >= '1' && C <= '9') { Col = Q3Weapons::Get(C - '0').Color; S = .5f; }
 	if (C >= '1' && C <= '9') { Q3Gun::Build(this, Mesh, C - '0'); Mesh->SetWorldScale3D(FVector(1.1f)); }      // a real-looking gun, spinning over the floor
@@ -37,7 +38,7 @@ void AQ3Pickup::Init(TCHAR C)
 	{
 		Mesh->SetStaticMesh(Q3::CubeMesh());
 		Mesh->SetMaterial(0, Q3::Mat(this, Col));
-		Mesh->SetWorldScale3D(FVector(S, S, S));
+		Mesh->SetWorldScale3D(C == 'k' ? FVector(.22f, .22f, .75f) : FVector(S, S, S));
 	}
 	Spin = FMath::FRand() * 6.f; BaseZ = GetActorLocation().Z;
 }

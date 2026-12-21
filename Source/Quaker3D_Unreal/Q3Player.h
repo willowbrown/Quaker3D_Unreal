@@ -45,6 +45,7 @@ public:
 	UPROPERTY(Replicated) bool bCloak = false;
 	// ---- state only the owner needs
 	UPROPERTY(Replicated) float Armor = 0.f;                     // points left
+	UPROPERTY(Replicated) bool bHasKey = false;                    // carrying the gold key to a locked door
 	UPROPERTY(Replicated) uint8 bHas[10] = { 1, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
 	UPROPERTY(Replicated) int32 Ammo[10] = { 50, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
 	UPROPERTY(Replicated) float CloakE = 6.f;
