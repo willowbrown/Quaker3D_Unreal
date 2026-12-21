@@ -1,4 +1,5 @@
 #include "Q3Team.h"
+#include "Q3Trees.h"
 #include "Q3Common.h"
 #include "Q3Human.h"
 #include "Q3GameMode.h"
@@ -524,7 +525,8 @@ void AQ3LevelActor::BuildOutdoor(const FQ3Level& L)
 			Box(R.FRand() < .7f ? ROCK : ROCK_D, P + FVector(0, 0, Ht * .35f), FVector(W, D, Ht), FRotator(R.FRandRange(-8.f, 8.f), R.FRandRange(0.f, 360.f), R.FRandRange(-8.f, 8.f)));
 		}
 		for (int32 i = 0; i < 70; i++) { FVector P; if (FreeSpot(P)) { const float W = R.FRandRange(70.f, 150.f); Box(BUSH, P + FVector(0, 0, W * .3f), FVector(W, W * R.FRandRange(.8f, 1.2f), W * .65f)); } }
-		for (int32 i = 0; i < 260; i++)                                                                              // pine forest on every side beyond the field walls
+		const bool bPhotoTrees = Q3Trees::Build(this, RootComponent, 220, FW, FH);                                  // photographed spruce trees if they could be built
+		for (int32 i = 0; i < (bPhotoTrees ? 0 : 260); i++)                                                          // else: cone pines on every side beyond the field walls
 		{
 			const int32 Side = R.RandRange(0, 3); const float Off = R.FRandRange(500.f, 4200.f);
 			FVector P = Side == 0 ? FVector(-Off, R.FRandRange(-4200.f, FH + 4200.f), 0.f) : Side == 1 ? FVector(FW + Off, R.FRandRange(-4200.f, FH + 4200.f), 0.f)

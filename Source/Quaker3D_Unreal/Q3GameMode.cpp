@@ -17,6 +17,9 @@
 #include "Engine/NetDriver.h"
 #include "Q3Save.h"
 #include "Q3Team.h"
+#include "Q3Trees.h"
+#include "UObject/ConstructorHelpers.h"
+#include "Materials/MaterialInterface.h"
 #include "Misc/DateTime.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
@@ -36,6 +39,8 @@
 // ------------------------------------------------------------------ the level actor
 AQ3LevelActor::AQ3LevelActor()
 {
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> TreeMat(TEXT("/Engine/EngineMaterials/Widget3DPassThrough_Masked.Widget3DPassThrough_Masked"));      // the picture material for the photo trees (a hard reference, so it is cooked)
+	if (TreeMat.Succeeded()) Q3Trees::PassMat = TreeMat.Object;
 	PrimaryActorTick.bCanEverTick = true;
 	Walls = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("Walls"));
 	Floors = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("Floors"));
@@ -514,7 +519,7 @@ void AQ3GameMode::Tick(float Dt)
 		static bool bInit = false; static int32 St = 0; static FVector P0;
 		if (!bInit) { bInit = true; int32 M; if (FParse::Value(FCommandLine::Get(), TEXT("map="), M)) MapMode = M; }
 		static bool bTeamStarted = false; int32 TC = -1;
-		if (IsServer() && !bTeamStarted && FParse::Value(FCommandLine::Get(), TEXT("team="), TC) && LocalP) { bTeamStarted = true; StartTeam(FMath::Clamp(TC, 0, 8)); if (FParse::Param(FCommandLine::Get(), TEXT("fieldview"))) { LocalP->TeleportTo(FVector(6800.f, 8000.f, 100.f), FRotator::ZeroRotator); if (APlayerController* Pc = Cast<APlayerController>(LocalP->GetController())) Pc->SetControlRotation(FRotator(2.f, 30.f, 0.f)); } UE_LOG(LogTemp, Display, TEXT("Q3 team test started class=%d bots=%d"), TC, Bots.Num()); }
+		if (IsServer() && !bTeamStarted && FParse::Value(FCommandLine::Get(), TEXT("team="), TC) && LocalP) { bTeamStarted = true; StartTeam(FMath::Clamp(TC, 0, 8)); if (FParse::Param(FCommandLine::Get(), TEXT("fieldview"))) { { float Fx = 6800.f, Fy = 8000.f, Fyaw = 30.f; FParse::Value(FCommandLine::Get(), TEXT("fx="), Fx); FParse::Value(FCommandLine::Get(), TEXT("fy="), Fy); FParse::Value(FCommandLine::Get(), TEXT("fyaw="), Fyaw); LocalP->TeleportTo(FVector(Fx, Fy, 100.f), FRotator::ZeroRotator); if (APlayerController* Pc = Cast<APlayerController>(LocalP->GetController())) Pc->SetControlRotation(FRotator(8.f, Fyaw, 0.f)); } } UE_LOG(LogTemp, Display, TEXT("Q3 team test started class=%d bots=%d"), TC, Bots.Num()); }
 		if (IsServer() && bTeam && LocalP && FParse::Param(FCommandLine::Get(), TEXT("tmtest"))) { static int32 Ts = 0; const float Tn = GetWorld()->GetTimeSeconds(); if (Ts == 0 && Tn > 6.f) { Ts = 1; LocalP->TeleportTo(FlagHome[1] + FVector(0, 0, 100.f), FRotator::ZeroRotator); } else if (Ts == 1 && Tn > 8.f) { Ts = 2; UE_LOG(LogTemp, Display, TEXT("Q3 TMTEST hasFlag=%d state=%d"), LocalP->bHasFlag, FlagState[1]); LocalP->TeleportTo(FlagHome[0] + FVector(0, 0, 100.f), FRotator::ZeroRotator); } else if (Ts == 2 && Tn > 10.f) { Ts = 3; UE_LOG(LogTemp, Display, TEXT("Q3 TMTEST score red=%d blue=%d hasFlag=%d"), TeamScore[0], TeamScore[1], LocalP->bHasFlag); } }
 			if (IsServer() && bTeam && LocalP && FParse::Param(FCommandLine::Get(), TEXT("armorlook")))      // test flag: step onto the town hall armor and log what happens
 			{
