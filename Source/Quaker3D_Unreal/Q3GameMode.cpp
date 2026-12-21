@@ -35,6 +35,7 @@
 #include "Misc/Parse.h"
 #include "HAL/PlatformTime.h"
 #include "Q3Fire.h"
+#include "Q3UnityLink.h"
 #include "EngineUtils.h"
 #include "Engine/World.h"
 #include "UnrealClient.h"
@@ -520,6 +521,8 @@ void AQ3GameMode::Tick(float Dt)
 	Q3Sfx::MusicTick(GetWorld(), Menu != EQ3Menu::None ? 0 : (GameKind == 1 || GameKind == 2) ? 1 : 2);      // menus: dark, team and deathmatch: battle, single player and co-op: eerie
 	Q3Sfx::AmbientTick(GetWorld(), Menu == EQ3Menu::None ? (GameKind == 2 ? 1 : 0) : -1);
 	LanTick();
+	{ FString UArg; static bool bUj = false; if (!bUj && FParse::Value(FCommandLine::Get(), TEXT("joinunity="), UArg) && GetWorld()->GetRealTimeSeconds() > 4.f) { bUj = true; UE_LOG(LogTemp, Display, TEXT("Q3 joining Unity host %s"), *UArg); JoinUnity(UArg); } }      // test flag
+	if (ULink.IsValid()) UnityTick(Dt);
 	AQ3Player* LocalP = Cast<AQ3Player>(UGameplayStatics::GetPlayerPawn(this, 0));
 	Q3Sfx::EerieTick(GetWorld(), Menu == EQ3Menu::None, GameKind == 0 && !IsNetGame(), LocalP ? LocalP->Health : 100.f, LocalP && LocalP->bDead);
 	{ // test flags: -map=N sets the automap mode; -savetest saves at 3 s, walks away, loads at 5 s and logs the result
@@ -645,7 +648,7 @@ void AQ3GameMode::Tick(float Dt)
 	static FString ShotFile; if (ShotFile.IsEmpty()) { ShotFile = TEXT("F:/source/repos/q3dU_shot.png"); FString F; if (FParse::Value(FCommandLine::Get(), TEXT("shotfile="), F)) ShotFile = F; }
 	if (ShotAt > 0.f && !bShot && Age > ShotAt) { bShot = true; FScreenshotRequest::RequestScreenshot(ShotFile, false, false); }
 	if (bShot && !bQuit && Age > ShotAt + 2.f) { bQuit = true; UE_LOG(LogTemp, Display, TEXT("Q3 enemies=%d lights ok level=%d"), Alive, LevelIndex + 1); FPlatformMisc::RequestExit(false); }
-	if (IsServer())
+	if (IsServer() && !bUnity)
 	{
 		FlowT += Dt;
 		if (FlowT > .2f) { FlowT = 0.f; Flood(); }
@@ -880,6 +883,7 @@ void AQ3GameMode::EndPlay(const EEndPlayReason::Type Why)
 {
 	ISocketSubsystem* SS = ISocketSubsystem::Get(PLATFORM_SOCKETSUBSYSTEM);
 	if (SS) { if (LanSock) { SS->DestroySocket(LanSock); LanSock = nullptr; } if (LanListen) { SS->DestroySocket(LanListen); LanListen = nullptr; } }
+	if (ULink.IsValid()) ULink->Close(true);
 	Super::EndPlay(Why);
 }
 

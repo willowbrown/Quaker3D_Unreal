@@ -44,7 +44,7 @@ public:
 	void Init(const FString& Options);                       // called by AQ3Mode::InitGame (server and single player)
 	AActor* GetStart() const { return Start; }
 	bool IsServer() const { return GetNetMode() != NM_Client; }
-	bool IsNetGame() const { return GetNetMode() != NM_Standalone; }
+	bool IsNetGame() const { return bUnity || GetNetMode() != NM_Standalone; }      // a game joined on a Unity host counts as a network game
 
 	// ---- the match, replicated to everybody
 	UPROPERTY(ReplicatedUsing = OnRep_Setup) int32 SetupSeq = 0;          // bumped on every level load: clients rebuild the scenery
@@ -136,6 +136,16 @@ public:
 	FVector BotPathDir(const FVector& From, const FVector& Goal);
 	bool BotSpotUsable(const FVector& C, const FVector& Home);
 	TArray<TWeakObjectPtr<class AQ3Bot>> Bots;
+	// ---- joining a game hosted by the Unity version (see Q3UnityLink.h): this machine only draws and plays; the Unity host runs the rules
+	bool bUnity = false; FString UnityStatus;
+	TSharedPtr<class FQ3UnityLink> ULink;
+	void JoinUnity(const FString& Address);
+	void UnityFire(class AQ3Player* P, int32 Weapon);
+	void UnityTick(float Dt);
+	void StartUnityClient();
+	void StopUnity();
+	void UnityApply();
+	TMap<int32, TWeakObjectPtr<class AQ3Bot>> Puppets; TMap<int32, FString> PuppetKey; uint8 ULocalSeq = 255; FString ULastEvent; bool bUDead = false;
 	// multicast effects: every machine plays them (on a single player game they just run here)
 	UFUNCTION(NetMulticast, Unreliable) void McBlast(FVector At, float Radius, FLinearColor C, float Time);
 	UFUNCTION(NetMulticast, Unreliable) void McBlood(FVector At, FVector Dir, int32 N, float Speed);

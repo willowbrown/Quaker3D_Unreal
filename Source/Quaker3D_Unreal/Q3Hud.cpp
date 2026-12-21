@@ -243,7 +243,9 @@ void AQ3Hud::DrawMenu(AQ3GameMode* GM, APlayerController* PC)
 		DrawRect(FLinearColor(.05f, .05f, .07f, .95f), X, Yy, 520.f * Sc, BH);
 		DrawText(GM->JoinText + ((int32)(FPlatformTime::Seconds() * 2.0) % 2 ? TEXT("_") : TEXT(" ")), FLinearColor::White, X + 12.f * Sc, Yy + 12.f * Sc, Med, Sc);
 		if (Button(TEXT("Join"), X + 540.f * Sc, Yy, 200.f * Sc, BH, GM->JoinText.Len() > 0) || PC->WasInputKeyJustPressed(EKeys::Enter)) { if (GM->JoinText.Len() > 0) GM->JoinGame(GM->JoinText); }
-		Yy += BH + 30.f * Sc;
+			if (Button(TEXT("Join a game hosted by the Unity version (Team Battle - Open Field)"), X, Yy + BH + 8.f * Sc, 740.f * Sc, BH, GM->JoinText.Len() > 0)) GM->JoinUnity(GM->JoinText);
+			if (!GM->UnityStatus.IsEmpty()) DrawText(GM->UnityStatus, FLinearColor(1.f, .85f, .4f), X, Yy + 2.f * BH + 16.f * Sc, Med, .8f * Sc);
+			Yy += 2.f * BH + 56.f * Sc;
 		DrawText(TEXT("Games found on this network:"), FLinearColor(.85f, .85f, .85f), X, Yy, Med, .85f * Sc);
 		if (Button(TEXT("Search again"), X + 540.f * Sc, Yy - 8.f * Sc, 200.f * Sc, 40.f * Sc)) GM->LanSearch();
 		Yy += 40.f * Sc;

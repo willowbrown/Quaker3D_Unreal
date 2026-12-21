@@ -1,4 +1,5 @@
 #include "Q3Level.h"
+#include "Q3NetRandom.h"
 
 namespace Q3Levels
 {
@@ -349,14 +350,14 @@ FQ3Level Q3Levels::GenerateOutdoor()
 		const int32 mx = W - 1 - x; const TCHAR c = g(x, z);
 		g(mx, z) = c == TEXT('R') ? TEXT('U') : c == TEXT('r') ? TEXT('u') : c; rf(mx, z) = rf(x, z);
 	}
-	FRandomStream Rng(4242);                                                                   // low crates for cover, west half mirrored
+	FNetRandom Rng(4242);                                                                       // .NET's own random numbers, so the crates stand exactly where the Unity game puts them
 	for (int32 tries = 0, placed = 0; tries < 400 && placed < 26; tries++)
 	{
-		const int32 x = Rng.RandRange(14, W / 2 - 1), z = Rng.RandRange(2, H - 3); bool clear = true;
+		const int32 x = Rng.Next(14, W / 2), z = Rng.Next(2, H - 2); bool clear = true;
 		for (int32 dz = -1; dz <= 1 && clear; dz++) for (int32 dx = -1; dx <= 1; dx++) if (g(x + dx, z + dz) != TEXT('.')) { clear = false; break; }
 		if (!clear) continue;
-		const float cx = ((x + .5f) * 4.f + (Rng.FRand() - .5f) * 1.5f) * 100.f, cz = ((z + .5f) * 4.f + (Rng.FRand() - .5f) * 1.5f) * 100.f;
-		const float w = 1.6f + Rng.FRand() * 2.2f, d = 1.6f + Rng.FRand() * 1.4f, yaw = Rng.FRand() * 90.f;
+		const float cx = ((x + .5f) * 4.f + (Rng.NextDouble() - .5f) * 1.5f) * 100.f, cz = ((z + .5f) * 4.f + (Rng.NextDouble() - .5f) * 1.5f) * 100.f;
+		const float w = 1.6f + Rng.NextDouble() * 2.2f, d = 1.6f + Rng.NextDouble() * 1.4f, yaw = Rng.NextDouble() * 90.f;
 		L.Crates.Add({ cx, cz, w, d, yaw }); L.Crates.Add({ W * 400.f - cx, cz, w, d, -yaw }); placed++;
 	}
 	auto Stair = [&](int32 x, int32 z, int32 dx, int32 dz)                                     // stairs up to the roof inside every building

@@ -62,6 +62,7 @@ public:
 	bool RoomFor(int32 S) const;
 	FVector AimDir(const FVector& Fwd) const;
 	FVector EyePos() const;
+	float FeetZ() const;
 	FVector AimFwd() const;
 	void Select(int32 I);
 	bool bCloakKey = false;

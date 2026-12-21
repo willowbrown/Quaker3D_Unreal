@@ -52,6 +52,9 @@ public:
 	virtual void Tick(float Dt) override;
 	virtual float TakeDamage(float Dmg, const FDamageEvent& Ev, AController* By, AActor* Causer) override;
 	void Setup(int32 InTeam, int32 InCls);
+	// a soldier that only mirrors a player of a Unity-hosted game (no thinking, no physics; the game mode moves it from the host's snapshots)
+	bool bPuppet = false; FVector PupTarget = FVector::ZeroVector; float PupYaw = 0.f, PupPitch = 0.f, PupSpeed = 0.f; FString PupLook;
+	void SetupPuppet(int32 InTeam, int32 InCls, const FString& Look);
 	void Respawn(bool bAfterDeath = false);
 	FString Label() const;
 

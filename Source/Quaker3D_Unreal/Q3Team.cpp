@@ -1,4 +1,5 @@
 #include "Q3Team.h"
+#include "Q3UnityLink.h"
 #include "Q3Grenade.h"
 #include "Q3Trees.h"
 #include "Q3Common.h"
@@ -155,7 +156,7 @@ void AQ3Bot::BuildModel()
 {
 	const FLinearColor TC = Q3Team::Color(Team), CC = Q3Team::Class(Cls).Color;
 	Model = Q3::Pivot(this, GetCapsuleComponent(), 0, 0, 0);
-	const Q3Human::FHuman H = Q3Human::Build(this, Model, TC, CC, Cls, FQ3Look::Random(LookSeed), Cls == 1 || Cls == 4 || Cls == 5, &Parts);
+	const Q3Human::FHuman H = Q3Human::Build(this, Model, TC, CC, Cls, PupLook.IsEmpty() ? FQ3Look::Random(LookSeed) : FQ3Look::Parse(PupLook), Cls == 1 || Cls == 4 || Cls == 5, &Parts);
 	LegL = H.LegL; LegR = H.LegR; ArmL = H.ArmL; ArmR = H.ArmR; GunMesh = H.Gun; ForeL = H.ForeL; ForeR = H.ForeR; Rifle = H.Rifle; GripL = H.GripL; GripR = H.GripR;
 }
 
@@ -164,6 +165,13 @@ void AQ3Bot::Setup(int32 InTeam, int32 InCls)
 	Team = InTeam; Cls = InCls; if (!LookSeed) LookSeed = FMath::RandRange(1, 1000000);
 	if (!Model) BuildModel();
 	Respawn();
+}
+
+void AQ3Bot::SetupPuppet(int32 InTeam, int32 InCls, const FString& Look)
+{
+	bPuppet = true; Team = InTeam; Cls = InCls; PupLook = Look; PupTarget = GetActorLocation(); SetReplicates(false);
+	GetCharacterMovement()->SetMovementMode(MOVE_None); GetCharacterMovement()->bRunPhysicsWithNoController = false;
+	if (!Model) BuildModel();
 }
 
 FString AQ3Bot::Label() const { return FString::Printf(TEXT("Bot %s"), Q3Team::Class(Cls).Name); }
@@ -185,7 +193,7 @@ void AQ3Bot::Respawn(bool bAfterDeath)
 
 float AQ3Bot::TakeDamage(float D, const FDamageEvent& Ev, AController* By, AActor* Causer)
 {
-	if (bDead || D <= 0.f) return 0.f;
+	if (bPuppet || bDead || D <= 0.f) return 0.f;
 	if (Causer && Causer != this && !Q3Combat::CanHurt(Causer, this)) return 0.f;
 	const float Soak = ArmorTier >= 0 ? FMath::Min(Armor, D * Q3Armors::Get(ArmorTier).Absorb) : 0.f;
 	Armor -= Soak; if (Armor <= .5f) { Armor = 0.f; ArmorTier = -1; }
@@ -482,11 +490,18 @@ void AQ3Bot::Tick(float Dt)
 	if (!GM || !GM->bTeam || !Model) return;
 	const float T = GetWorld()->GetTimeSeconds();
 	if (Cls == 8) { const AQ3Player* Me = Cast<AQ3Player>(UGameplayStatics::GetPlayerPawn(this, 0)); SetActorHiddenInGame(bCloak && (!Me || Me->Team != Team)); }
-	const float V = GetVelocity().Size2D() / 700.f; WalkT += Dt * (2.f + V * 9.f);
+	const float V = (bPuppet ? PupSpeed : GetVelocity().Size2D()) / 700.f; WalkT += Dt * (2.f + V * 9.f);
 	const float Sw = FMath::Sin(WalkT) * 38.f * FMath::Min(1.f, V * 1.5f);
 	if (LegL) LegL->SetRelativeRotation(FRotator(Sw, 0, 0)); if (LegR) LegR->SetRelativeRotation(FRotator(-Sw, 0, 0));
 	DuckK = FMath::FInterpConstantTo(DuckK, bDuck ? 1.f : 0.f, Dt, 5.f); Model->SetRelativeScale3D(FVector(1.f, 1.f, 1.f - .3f * DuckK)); Model->SetRelativeLocation(FVector(0, 0, -.5f * 88.f * .3f * DuckK * 1.f));
-	if (Rifle) { Q3Human::FHuman Hh; Hh.ArmL = ArmL; Hh.ArmR = ArmR; Hh.ForeL = ForeL; Hh.ForeR = ForeR; Hh.Rifle = Rifle; Hh.GripL = GripL; Hh.GripR = GripR; if (HasAuthority()) bAimUp = GetWorld()->GetTimeSeconds() < AimUntil; RaiseK = FMath::FInterpConstantTo(RaiseK, bAimUp ? 1.f : 0.f, GetWorld()->GetDeltaSeconds(), 5.f); Q3Human::PoseArms(Hh, Model, 0.f, RaiseK); }
+	if (Rifle) { Q3Human::FHuman Hh; Hh.ArmL = ArmL; Hh.ArmR = ArmR; Hh.ForeL = ForeL; Hh.ForeR = ForeR; Hh.Rifle = Rifle; Hh.GripL = GripL; Hh.GripR = GripR; if (HasAuthority()) bAimUp = GetWorld()->GetTimeSeconds() < AimUntil; RaiseK = FMath::FInterpConstantTo(RaiseK, bAimUp ? 1.f : 0.f, GetWorld()->GetDeltaSeconds(), 5.f); Q3Human::PoseArms(Hh, Model, bPuppet ? PupPitch : 0.f, RaiseK); }
+	if (bPuppet)
+	{
+		const FVector Now = GetActorLocation(); const FVector Nx = FVector::DistSquared(Now, PupTarget) > 400.f * 400.f ? PupTarget : FMath::VInterpTo(Now, PupTarget, Dt, 16.f);
+		PupSpeed = FVector::Dist2D(Nx, Now) / FMath::Max(Dt, .001f); SetActorLocation(Nx, false, nullptr, ETeleportType::TeleportPhysics);
+		SetActorRotation(FRotator(0.f, FMath::RInterpTo(GetActorRotation(), FRotator(0.f, PupYaw, 0.f), Dt, 16.f).Yaw, 0.f));
+		return;
+	}
 	if (!HasAuthority()) return;
 	if (bDead) { if (T >= RespawnAt && !GM->bMatchOver) Respawn(true); return; }
 	if (GM->bMatchOver || FParse::Param(FCommandLine::Get(), TEXT("freeze"))) return;
@@ -854,6 +869,7 @@ void AQ3GameMode::StartTeam(int32 Cls)
 
 void AQ3GameMode::ChooseClass(AQ3Player* P, int32 Cls)
 {
+	if (bUnity && P && ULink.IsValid()) { P->NextCls = FMath::Clamp(Cls, 0, 8); ULink->SendChoose(P->NextCls, P->Team); return; }      // the Unity host decides
 	if (!P || !IsServer() || GameKind != 2) return;
 	P->NextCls = FMath::Clamp(Cls, 0, 8);
 	const FVector Home = FlagHome[P->Team & 1];

@@ -188,7 +188,7 @@ void AQ3Player::Tick(float Dt)
 	UpdateView();
 	if (!IsLocallyControlled() && Stance != AppliedStance) SetStance(Stance);                         // somebody else sat down or lay prone
 	ApplyMoveParams();
-	if (HasAuthority()) ServerTick(Dt);
+	if (HasAuthority() && !(GM && GM->bUnity)) ServerTick(Dt);
 	APlayerController* PC = Cast<APlayerController>(GetController());
 	if (!IsLocallyControlled() || !PC) return;
 	if (!bInputSet) { bInputSet = true; PC->SetInputMode(FInputModeGameOnly()); PC->bShowMouseCursor = false; }
@@ -276,6 +276,11 @@ void AQ3Player::Tick(float Dt)
 	static bool bGave = false;
 	if (!bGave && HasAuthority() && FParse::Param(FCommandLine::Get(), TEXT("giveall"))) { bGave = true; for (int32 i = 0; i < 10; i++) { bHas[i] = true; Ammo[i] = Q3Weapons::Get(i).MaxAmmo; } int32 WN = 0; if (FParse::Value(FCommandLine::Get(), TEXT("weapon="), WN)) Select(WN); }
 	const bool bWantFire = !bCloak && (PC->IsInputKeyDown(EKeys::LeftMouseButton) || PC->GetInputAnalogKeyState(EKeys::Gamepad_RightTriggerAxis) > .5f || bAuto) && !(GM && GM->JustClosedMenu());
+	if (GM && GM->bUnity)                                                                      // joined to a Unity host: ask it to fire (it keeps the ammo and the damage); it answers with the shot to draw
+	{
+		if (bWantFire && Cool <= 0.f && (Cur == 7 || Ammo[Cur] > 0)) { const FQ3Weapon& Wp = Q3Weapons::Get(Cur); Cool = Wp.Rate; FlashT = .07f; AimUntil = GetWorld()->GetTimeSeconds() + 2.5f; Q3Sfx::Play2D(GetWorld(), Q3Sfx::ForWeapon(Cur), Wp.Kind == 3 || Wp.Kind == 4 ? .5f : .9f); GM->UnityFire(this, Cur); }
+		bAimUp = GetWorld()->GetTimeSeconds() < AimUntil;
+	}
 	if (bWantFire != bLastFire) { bLastFire = bWantFire; if (HasAuthority()) bFiring = bWantFire; else ServerSetFiring(bWantFire); }
 	if (!HasAuthority() && bWantFire && Cool <= 0.f && (Cur == 7 || Ammo[Cur] > 0))             // a client shows its own shot at once; the server decides what it really did
 	{
@@ -489,6 +494,7 @@ bool AQ3Player::GiveItemInner(TCHAR C)
 float AQ3Player::TakeDamage(float D, const FDamageEvent& Ev, AController* By, AActor* Causer)
 {
 	static const bool bGod = FParse::Param(FCommandLine::Get(), TEXT("god"));
+	if (AQ3GameMode* Gm = AQ3GameMode::Get(GetWorld())) if (Gm->bUnity) return 0.f;      // the Unity host does the damage
 	if (!HasAuthority() || bDead || D <= 0.f || bGod) return 0.f;
 	if (Causer && Causer != this && !Q3Combat::CanHurt(Causer, this)) return 0.f;
 	const float Soak = ArmorTier >= 0 ? FMath::Min(Armor, D * Q3Armors::Get(ArmorTier).Absorb) : 0.f;
@@ -571,3 +577,5 @@ void AQ3Player::OnJumped_Implementation()
 	Super::OnJumped_Implementation();
 	if (IsLocallyControlled()) Q3Sfx::Play2D(GetWorld(), Q3Sfx::Jump, .45f); else Q3Sfx::LocalPlay(GetWorld(), Q3Sfx::Jump, GetActorLocation(), .45f);
 }
+
+float AQ3Player::FeetZ() const { return GetActorLocation().Z - GetCapsuleComponent()->GetScaledCapsuleHalfHeight(); }
