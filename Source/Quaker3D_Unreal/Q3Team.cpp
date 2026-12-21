@@ -524,7 +524,9 @@ void AQ3LevelActor::BuildOutdoor(const FQ3Level& L)
 			const float W = R.FRandRange(35.f, 130.f), D = W * R.FRandRange(.6f, 1.1f), Ht = W * R.FRandRange(.4f, .8f);
 			Box(R.FRand() < .7f ? ROCK : ROCK_D, P + FVector(0, 0, Ht * .35f), FVector(W, D, Ht), FRotator(R.FRandRange(-8.f, 8.f), R.FRandRange(0.f, 360.f), R.FRandRange(-8.f, 8.f)));
 		}
-		for (int32 i = 0; i < 70; i++) { FVector P; if (FreeSpot(P)) { const float W = R.FRandRange(70.f, 150.f); Box(BUSH, P + FVector(0, 0, W * .3f), FVector(W, W * R.FRandRange(.8f, 1.2f), W * .65f)); } }
+		TArray<FVector> BushSpots; for (int32 i = 0; i < 70; i++) { FVector P; if (FreeSpot(P)) BushSpots.Add(P); }
+		const bool bPhotoBushes = Q3Trees::AddBushes(this, RootComponent, BushSpots);                                   // photo bushes if they could be built
+		if (!bPhotoBushes) for (const FVector& BP : BushSpots) { const float W = R.FRandRange(70.f, 150.f); Box(BUSH, BP + FVector(0, 0, W * .3f), FVector(W, W * R.FRandRange(.8f, 1.2f), W * .65f)); }
 		const bool bPhotoTrees = Q3Trees::Build(this, RootComponent, 220, FW, FH);                                  // photographed spruce trees if they could be built
 		for (int32 i = 0; i < (bPhotoTrees ? 0 : 260); i++)                                                          // else: cone pines on every side beyond the field walls
 		{

@@ -34,15 +34,13 @@ namespace
 		}
 	}
 
-	bool Init()
+	bool LoadSet(int32 Num, FString (*GetFn)(int32), TArray<FTreePic>& Out, const FLinearColor& Tint)
 	{
-		if (GTried) return GOk;
-		GTried = true;
 		if (!Q3Trees::PassMat) { UE_LOG(LogTemp, Warning, TEXT("Q3 trees: the engine material was not found")); return false; }
 		IImageWrapperModule& IW = FModuleManager::LoadModuleChecked<IImageWrapperModule>(TEXT("ImageWrapper"));
-		for (int32 I = 0; I < Q3TreeData::Count(); I++)
+		for (int32 I = 0; I < Num; I++)
 		{
-			TArray<uint8> Bytes; if (!FBase64::Decode(Q3TreeData::Get(I), Bytes)) { UE_LOG(LogTemp, Warning, TEXT("Q3 trees: picture %d is damaged"), I); return false; }
+			TArray<uint8> Bytes; if (!FBase64::Decode(GetFn(I), Bytes)) { UE_LOG(LogTemp, Warning, TEXT("Q3 trees: picture %d is damaged"), I); return false; }
 			TSharedPtr<IImageWrapper> W = IW.CreateImageWrapper(EImageFormat::PNG);
 			TArray64<uint8> Raw;
 			if (!W.IsValid() || !W->SetCompressed(Bytes.GetData(), Bytes.Num()) || !W->GetRaw(ERGBFormat::BGRA, 8, Raw)) { UE_LOG(LogTemp, Warning, TEXT("Q3 trees: picture %d would not decode"), I); return false; }
@@ -62,11 +60,20 @@ namespace
 			T->Filter = TF_Trilinear; T->AddressX = TA_Clamp; T->AddressY = TA_Clamp; T->SRGB = true; T->NeverStream = true;
 			T->UpdateResource(); T->AddToRoot();
 			UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(Q3Trees::PassMat, GetTransientPackage());
-			Mid->SetTextureParameterValue(TEXT("SlateUI"), T); Mid->SetVectorParameterValue(TEXT("TintColorAndOpacity"), FLinearColor(1.25f, 1.32f, 1.2f, 1.f)); Mid->AddToRoot();
-			FTreePic P; P.Tex = T; P.Mat = Mid; P.Aspect = (float)Wd / (float)Ht; GPics.Add(P);
+			Mid->SetTextureParameterValue(TEXT("SlateUI"), T); Mid->SetVectorParameterValue(TEXT("TintColorAndOpacity"), Tint); Mid->AddToRoot();
+			FTreePic P; P.Tex = T; P.Mat = Mid; P.Aspect = (float)Wd / (float)Ht; Out.Add(P);
 		}
-		GOk = GPics.Num() > 0;
-		UE_LOG(LogTemp, Display, TEXT("Q3 trees: %d photo trees ready"), GPics.Num());
+		return Out.Num() > 0;
+	}
+
+	TArray<FTreePic> GBushPics;
+	bool Init()
+	{
+		if (GTried) return GOk;
+		GTried = true;
+		GOk = LoadSet(Q3TreeData::Count(), &Q3TreeData::Get, GPics, FLinearColor(1.25f, 1.32f, 1.2f, 1.f));
+		if (GOk) LoadSet(Q3BushData::Count(), &Q3BushData::Get, GBushPics, FLinearColor(1.15f, 1.25f, 1.1f, 1.f));          // the bushes are optional: without them the caller draws its old ones
+		UE_LOG(LogTemp, Display, TEXT("Q3 trees: %d photo trees and %d photo bushes ready"), GPics.Num(), GBushPics.Num());
 		return GOk;
 	}
 }
@@ -95,5 +102,29 @@ bool Q3Trees::Build(AActor* Owner, USceneComponent* Root, int32 Count, float FW,
 		Made++;
 	}
 	UE_LOG(LogTemp, Display, TEXT("Q3 trees: %d photo trees placed"), Made);
+	return true;
+}
+
+// Photo bushes at the given spots: three pictures crossed like a star, so the bush has body from every side.
+bool Q3Trees::AddBushes(AActor* Owner, USceneComponent* Root, const TArray<FVector>& Spots)
+{
+	if (!Owner || !Init() || GBushPics.Num() == 0) return false;
+	UStaticMesh* Plane = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane"));
+	if (!Plane) return false;
+	FRandomStream R(5521);
+	for (const FVector& P : Spots)
+	{
+		const FTreePic& Pic = GBushPics[R.RandRange(0, GBushPics.Num() - 1)];
+		const float Wd = R.FRandRange(130.f, 260.f), Ht = Wd / Pic.Aspect, Yaw = R.FRandRange(0.f, 180.f);
+		for (int32 k = 0; k < 3; k++)
+		{
+			UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(Owner);
+			C->SetStaticMesh(Plane); C->SetMaterial(0, Pic.Mat);
+			C->SetCollisionEnabled(ECollisionEnabled::NoCollision); C->SetCastShadow(false);
+			C->SetupAttachment(Root); C->RegisterComponent();
+			C->SetWorldTransform(FTransform(FRotator(0.f, Yaw + k * 60.f, 90.f), P + FVector(0.f, 0.f, Ht * .5f - 6.f), FVector(Wd / 100.f, Ht / 100.f, 1.f)));
+		}
+	}
+	UE_LOG(LogTemp, Display, TEXT("Q3 trees: %d photo bushes placed (first at %.0f,%.0f)"), Spots.Num(), Spots.Num() ? Spots[0].X : 0.f, Spots.Num() ? Spots[0].Y : 0.f);
 	return true;
 }
