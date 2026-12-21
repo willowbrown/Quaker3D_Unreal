@@ -551,7 +551,7 @@ void AQ3GameMode::Tick(float Dt)
 			if (IsServer() && bTeam && LocalP && FParse::Param(FCommandLine::Get(), TEXT("flaglook")))      // test flag: stand a few metres from the red flag, facing it
 			{
 				static bool bFl = false;
-				if (!bFl && GetWorld()->GetTimeSeconds() > 5.f) { bFl = true; const FVector F0 = FlagHome[0]; UE_LOG(LogTemp, Display, TEXT("Q3 FLAG0 %.0f,%.0f,%.0f  state=%d"), F0.X, F0.Y, F0.Z, FlagState[0]); LocalP->TeleportTo(F0 + FVector(0, 450.f, 100.f), FRotator(0, -90.f, 0)); if (AController* Ct = LocalP->GetController()) Ct->SetControlRotation(FRotator(0, -90.f, 0)); }
+				if (!bFl && GetWorld()->GetTimeSeconds() > 5.f) { bFl = true; const FVector F0 = FlagHome[0]; UE_LOG(LogTemp, Display, TEXT("Q3 FLAG0 %.0f,%.0f,%.0f  state=%d actor=%s hidden=%d"), F0.X, F0.Y, F0.Z, FlagState[0], Flags[0] ? *Flags[0]->GetActorLocation().ToString() : TEXT("none"), Flags[0] ? (int)Flags[0]->IsHidden() : -1); LocalP->TeleportTo(F0 + FVector(0.f, -250.f, 100.f), FRotator(0, 90.f, 0)); if (AController* Ct = LocalP->GetController()) Ct->SetControlRotation(FRotator(0, 90.f, 0)); }
 			}
 			if (IsServer() && bTeam && FParse::Param(FCommandLine::Get(), TEXT("botlog")))      // test flag: where are the bots every 4 seconds
 			{
