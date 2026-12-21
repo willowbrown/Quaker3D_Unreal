@@ -55,6 +55,8 @@ public:
 	UPROPERTY(Replicated) int32 Difficulty = 1;
 	UPROPERTY(Replicated) int32 Alive = 0;
 	UPROPERTY(Replicated) int32 TotalEnemies = 0;
+	UPROPERTY(Replicated) int32 SecretsFound = 0, SecretsTotal = 0;
+	UPROPERTY(Replicated) float LevelClock = 0.f;                           // seconds spent on this level (single player and co-op), for the rating
 	UPROPERTY(Replicated) bool bTeam = false;
 	UPROPERTY(Replicated) bool bMatchOver = false;
 	UPROPERTY(Replicated) int32 Winner = -1;
@@ -76,6 +78,7 @@ public:
 	void LoadLevel(int32 Index, bool bResetPlayer, int32 Kind = 0);
 	void RestartLevel() { if (GameKind == 2) StartTeam(0); else LoadLevel(LevelIndex, true, GameKind); }
 	void NextLevel() { LoadLevel((LevelIndex + 1) % Q3Levels::Count, false, GameKind); }
+	void SecretFound();
 	void EnemyDied() { Alive = FMath::Max(0, Alive - 1); Kills++; }
 	FVector FlowDir(const FVector& From) const;      // unit direction (in the plane) along the shortest path to the nearest player, across stairs too
 	FQ3Level Lvl;

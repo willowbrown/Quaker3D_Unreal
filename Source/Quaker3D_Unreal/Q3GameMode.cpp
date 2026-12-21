@@ -3,6 +3,9 @@
 #include "Q3Player.h"
 #include "Q3Enemy.h"
 #include "Q3Pickup.h"
+#include "Q3Secret.h"
+#include "Engine/ExponentialHeightFog.h"
+#include "Components/ExponentialHeightFogComponent.h"
 #include "Q3Rocket.h"
 #include "Q3Hud.h"
 #include "Q3Controller.h"
@@ -83,6 +86,11 @@ void AQ3LevelActor::Build(const FQ3Level& L)
 	};
 	auto Slab = [&](UInstancedStaticMeshComponent* C, const FVector& At) { C->AddInstance(FTransform(FRotator::ZeroRotator, At, FVector(K, K, .2f))); };
 	const float WallTopLow = Q3::UpZ;                       // the lower walls reach the underside of the upper floor's top, so there is no gap
+	if (GetNetMode() != NM_Client) for (const FIntPoint& Sw : L.SecretWalls)
+	{
+		FActorSpawnParameters SP; SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		if (AQ3SecretWall* W = GetWorld()->SpawnActor<AQ3SecretWall>(Q3::CellCentre(Sw.X, Sw.Y, WallTopLow * .5f), FRotator::ZeroRotator, SP)) W->Init(L.Level, WallTopLow);
+	}
 
 	for (int32 Y = 0; Y < L.Size; Y++)
 		for (int32 X = 0; X < L.Size; X++)
@@ -102,7 +110,7 @@ void AQ3LevelActor::Build(const FQ3Level& L)
 			{
 				bool Edge = false;
 				for (int32 dy = -1; dy <= 1 && !Edge; dy++) for (int32 dx = -1; dx <= 1; dx++) if (!L.Solid(X + dx, Y + dy)) { Edge = true; break; }
-				if (Edge) Walls->AddInstance(FTransform(FRotator::ZeroRotator, C + FVector(0, 0, WallTopLow * .5f), FVector(K, K, WallTopLow / 100.f)));
+				if (Edge && !L.IsSecret(X, Y)) Walls->AddInstance(FTransform(FRotator::ZeroRotator, C + FVector(0, 0, WallTopLow * .5f), FVector(K, K, WallTopLow / 100.f)));
 			}
 			if (!L.bStairs) continue;
 			// ---- upper floor
@@ -117,7 +125,7 @@ void AQ3LevelActor::Build(const FQ3Level& L)
 			{
 				bool Edge = false;
 				for (int32 dy = -1; dy <= 1 && !Edge; dy++) for (int32 dx = -1; dx <= 1; dx++) if (L.UAt(X + dx, Y + dy) != TEXT('#')) { Edge = true; break; }
-				if (Edge) Walls->AddInstance(FTransform(FRotator::ZeroRotator, C + FVector(0, 0, Q3::UpZ + (Q3::UpTop - Q3::UpZ) * .5f), FVector(K, K, (Q3::UpTop - Q3::UpZ) / 100.f)));
+				if (Edge && !L.IsSecret(X, Y)) Walls->AddInstance(FTransform(FRotator::ZeroRotator, C + FVector(0, 0, Q3::UpZ + (Q3::UpTop - Q3::UpZ) * .5f), FVector(K, K, (Q3::UpTop - Q3::UpZ) / 100.f)));
 			}
 		}
 	for (const FQ3Link& Lk : L.Links) BuildLink(Lk);
@@ -227,7 +235,7 @@ void AQ3GameMode::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifet
 	DOREPLIFETIME(AQ3GameMode, Alive); DOREPLIFETIME(AQ3GameMode, TotalEnemies); DOREPLIFETIME(AQ3GameMode, bTeam); DOREPLIFETIME(AQ3GameMode, bMatchOver);
 	DOREPLIFETIME(AQ3GameMode, Winner); DOREPLIFETIME(AQ3GameMode, OverText); DOREPLIFETIME(AQ3GameMode, TeamScore); DOREPLIFETIME(AQ3GameMode, CapLimit);
 	DOREPLIFETIME(AQ3GameMode, MatchLeft); DOREPLIFETIME(AQ3GameMode, FlagState); DOREPLIFETIME(AQ3GameMode, FlagPos); DOREPLIFETIME(AQ3GameMode, FragLimit);
-	DOREPLIFETIME(AQ3GameMode, EventText); DOREPLIFETIME(AQ3GameMode, EventSeq);
+	DOREPLIFETIME(AQ3GameMode, SecretsFound); DOREPLIFETIME(AQ3GameMode, SecretsTotal); DOREPLIFETIME(AQ3GameMode, LevelClock); DOREPLIFETIME(AQ3GameMode, EventText); DOREPLIFETIME(AQ3GameMode, EventSeq);
 }
 
 AQ3GameMode* AQ3GameMode::Get(UWorld* W)
@@ -353,6 +361,7 @@ void AQ3GameMode::ClearActors()
 {
 	for (TActorIterator<AQ3Enemy> It(GetWorld()); It; ++It) It->Destroy();
 	for (TActorIterator<AQ3Pickup> It(GetWorld()); It; ++It) It->Destroy();
+	for (TActorIterator<AQ3SecretWall> It(GetWorld()); It; ++It) It->Destroy();
 	for (TActorIterator<AQ3Rocket> It(GetWorld()); It; ++It) It->Destroy();
 	for (TActorIterator<AQ3Bot> It(GetWorld()); It; ++It) It->Destroy();
 	for (TActorIterator<AQ3Flag> It(GetWorld()); It; ++It) It->Destroy();
@@ -387,6 +396,14 @@ void AQ3GameMode::BuildLocal()
 		S.bOverride_AutoExposureBias = true; S.AutoExposureBias = Bias;
 		S.bOverride_VignetteIntensity = true; S.VignetteIntensity = .9f;
 		SkyActors.Add(PP);
+	}
+	if (GameKind != 2 && GetWorld()) if (AExponentialHeightFog* Fog = GetWorld()->SpawnActor<AExponentialHeightFog>(FVector(0, 0, 100.f), FRotator::ZeroRotator, SP))     // a faint cold haze: distant corridors fade into the dark
+	{
+		float Dens = .0035f; FParse::Value(FCommandLine::Get(), TEXT("fogd="), Dens);
+		UExponentialHeightFogComponent* Fc = Fog->GetComponent();
+		Fc->SetFogDensity(Dens); Fc->SetFogHeightFalloff(.05f); Fc->SetStartDistance(250.f); Fc->SetFogMaxOpacity(.9f);
+		Fc->SetFogInscatteringColor(FLinearColor(.05f, .06f, .09f)); Fc->SetVolumetricFog(false);
+		SkyActors.Add(Fog);
 	}
 	OpenCells.Reset();
 	for (int32 Y = 0; Y < Lvl.Size; Y++) for (int32 X = 0; X < Lvl.Size; X++)
@@ -440,10 +457,11 @@ void AQ3GameMode::LoadLevel(int32 Index, bool bResetPlayer, int32 Kind)
 	if (!IsServer()) return;
 	ClearActors();
 	GameKind = Kind; bTeam = false; bMatchOver = false; Winner = -1; OverText.Empty(); LevelIndex = Index;
-	TeamScore[0] = TeamScore[1] = 0; Alive = 0; TotalEnemies = 0; Kills = 0; LevelEnemies.Reset(); LevelPickups.Reset();
+	TeamScore[0] = TeamScore[1] = 0; Alive = 0; TotalEnemies = 0; Kills = 0; SecretsFound = 0; LevelClock = 0.f; LevelEnemies.Reset(); LevelPickups.Reset();
 	BuildLocal();
 	FillWorld(Index);
-	UE_LOG(LogTemp, Display, TEXT("Q3 level %d size=%d stairs=%d links=%d enemies=%d kind=%d"), Index + 1, Lvl.Size, Lvl.bStairs ? 1 : 0, Lvl.Links.Num(), TotalEnemies, Kind);
+	SecretsTotal = Lvl.SecretWalls.Num();
+	UE_LOG(LogTemp, Display, TEXT("Q3 level %d size=%d stairs=%d links=%d enemies=%d kind=%d secrets=%d"), Index + 1, Lvl.Size, Lvl.bStairs ? 1 : 0, Lvl.Links.Num(), TotalEnemies, Kind, Lvl.SecretWalls.Num());
 	++SetupSeq;
 	int32 N = 0;
 	for (TActorIterator<AQ3Player> It(GetWorld()); It; ++It, ++N)
@@ -477,6 +495,7 @@ void AQ3GameMode::McShake_Implementation(FVector At, float Mag)
 void AQ3GameMode::Tick(float Dt)
 {
 	Super::Tick(Dt);
+	if (IsServer() && GameKind == 0 && TotalEnemies > 0 && !bCleared()) LevelClock += Dt;
 	Q3Sfx::Master = MasterVol; Q3Sfx::Effects = FxVol; Q3Sfx::Music = MusicVol;
 	Q3Sfx::MusicTick(GetWorld(), Menu != EQ3Menu::None ? 0 : (GameKind == 1 || GameKind == 2) ? 1 : 2);      // menus: dark, team and deathmatch: battle, single player and co-op: eerie
 	Q3Sfx::AmbientTick(GetWorld(), Menu == EQ3Menu::None ? (GameKind == 2 ? 1 : 0) : -1);
@@ -505,6 +524,28 @@ void AQ3GameMode::Tick(float Dt)
 		if (!bJoined && FParse::Value(FCommandLine::Get(), TEXT("join="), JoinArg) && GetWorld()->GetTimeSeconds() > 3.f) { bJoined = true; UE_LOG(LogTemp, Display, TEXT("Q3 joining %s"), *JoinArg); JoinGame(JoinArg); }
 		static double NetLogAt = 0.0; const double Now2 = FPlatformTime::Seconds();
 		if (FParse::Param(FCommandLine::Get(), TEXT("netlog")) && Now2 > NetLogAt) { NetLogAt = Now2 + 3.0; int32 NP = 0, NE = 0, NK = 0, NB = 0; for (TActorIterator<AQ3Player> It(GetWorld()); It; ++It) NP++; for (TActorIterator<AQ3Enemy> It(GetWorld()); It; ++It) NE++; for (TActorIterator<AQ3Pickup> It(GetWorld()); It; ++It) NK++; for (TActorIterator<AQ3Bot> It(GetWorld()); It; ++It) NB++; UE_LOG(LogTemp, Display, TEXT("Q3 NETLOG mode=%d role=%d kind=%d level=%d players=%d enemies=%d pickups=%d bots=%d lvlSize=%d local=%s hp=%.0f team=%d score=%d:%d kd=%d:%d cur=%d ammo=%d firing=%d"), (int32)GetNetMode(), (int32)GetLocalRole(), GameKind, LevelIndex + 1, NP, NE, NK, NB, Lvl.Size, LocalP ? *LocalP->GetActorLocation().ToString() : TEXT("none"), LocalP ? LocalP->Health : -1.f, LocalP ? LocalP->Team : -1, TeamScore[0], TeamScore[1], LocalP ? LocalP->Kills : -1, LocalP ? LocalP->Deaths : -1, LocalP ? LocalP->Cur : -1, LocalP ? LocalP->Ammo[LocalP->Cur] : -1, LocalP ? (int32)LocalP->IsFiring() : -1); }
+	}
+	// test flags: -secretlook faces the first cracked wall from the room beside it; -secretopen then blasts it open and logs the count
+	{
+		static bool bLook = false, bOpen = false; static float T2 = 0.f; T2 += Dt;
+		if (!bLook && T2 > 3.f && Lvl.SecretWalls.Num() > 0 && FParse::Param(FCommandLine::Get(), TEXT("secretlook")))
+		{
+			bLook = true; const FIntPoint W = Lvl.SecretWalls[0];
+			static const int32 Dx[4] = { 1, -1, 0, 0 }, Dy[4] = { 0, 0, 1, -1 };
+			for (int32 D = 0; D < 4; D++) if (Lvl.At(W.X - Dx[D], W.Y - Dy[D]) == TEXT('.'))
+			{
+				const FVector From = Q3::CellCentre(W.X - Dx[D], W.Y - Dy[D], 100.f) - FVector(Dx[D], Dy[D], 0.f) * 120.f, To = Q3::CellCentre(W.X, W.Y, 100.f);
+				if (APawn* Me = UGameplayStatics::GetPlayerPawn(this, 0)) { Me->SetActorLocation(From); if (AController* C = Me->GetController()) C->SetControlRotation((To - From).Rotation()); }
+				break;
+			}
+		}
+		static bool bRate = false; if (!bRate && T2 > 4.f && FParse::Param(FCommandLine::Get(), TEXT("ratetest"))) { bRate = true; for (TActorIterator<AQ3Enemy> It(GetWorld()); It; ++It) { UGameplayStatics::ApplyDamage(*It, 99999.f, nullptr, nullptr, nullptr); } }
+		if (!bOpen && T2 > 8.f && FParse::Param(FCommandLine::Get(), TEXT("secretopen")))
+		{
+			bOpen = true;
+			for (TActorIterator<AQ3SecretWall> It(GetWorld()); It; ++It) It->Crack(999.f);
+			UE_LOG(LogTemp, Display, TEXT("Q3 secrets: found %d of %d"), SecretsFound, SecretsTotal);
+		}
 	}
 	// test flag: -shot=N takes a screenshot after N seconds, then quits
 	static float ShotAt = -1.f; static bool bShot = false, bQuit = false; static float Age = 0.f; Age += Dt;
@@ -833,4 +874,12 @@ void AQ3GameMode::LanTick()
 		}
 		if (FPlatformTime::Seconds() > LanSearchUntil) { SS->DestroySocket(LanSock); LanSock = nullptr; }
 	}
+}
+
+void AQ3GameMode::SecretFound()
+{
+	++SecretsFound;
+	const FString S = FString::Printf(TEXT("SECRET FOUND  (%d / %d)"), SecretsFound, SecretsTotal);
+	if (IsNetGame()) Announce(S); else { SaveMsg = S; SaveMsgUntil = FPlatformTime::Seconds() + 3.5; }
+	Q3Sfx::Play2D(GetWorld(), Q3Sfx::PickArmor, 1.f);
 }

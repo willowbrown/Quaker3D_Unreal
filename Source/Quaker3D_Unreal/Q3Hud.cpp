@@ -377,6 +377,7 @@ void AQ3Hud::DrawHUD()
 	const bool bUpstairs = GM->Lvl.bStairs && P->GetActorLocation().Z > Q3::UpZ * .5f;
 	Shadow(FString::Printf(TEXT("Level %d  -  %s%s"), GM->LevelIndex + 1, Q3Levels::Names[GM->LevelIndex], GM->Lvl.bStairs ? (bUpstairs ? TEXT("   (upper floor)") : TEXT("   (ground floor)")) : TEXT("")), Gold, 24.f * S, 18.f * S, Big, S);
 	Shadow(FString::Printf(TEXT("Enemies left: %d"), GM->Alive), White, 24.f * S, 56.f * S, Med, S);
+	if (GM->SecretsTotal > 0) Shadow(FString::Printf(TEXT("Secrets: %d / %d"), GM->SecretsFound, GM->SecretsTotal), GM->SecretsFound >= GM->SecretsTotal ? Gold : White, 24.f * S, 86.f * S, Med, .85f * S);
 	}
 
 	// boss health bar
@@ -406,5 +407,17 @@ void AQ3Hud::DrawHUD()
 	}
 	if (FPlatformTime::Seconds() < GM->SaveMsgUntil) CentredText(GM->SaveMsg, H * .2f, FLinearColor(.6f, 1.f, .6f), Big, S);
 	if (P->bDead) CentredText(P->RespawnIn > 0.f ? FString::Printf(TEXT("YOU DIED  -  respawning in %d"), FMath::Max(1, FMath::CeilToInt(P->RespawnIn))) : FString(TEXT("YOU DIED  -  press R")), H * .4f, Red, Big, 1.5f * S);
-	else if (GM->bCleared()) CentredText(TEXT("LEVEL CLEAR  -  press N for the next level"), H * .35f, Gold, Big, 1.2f * S);
+	else if (GM->bCleared())
+	{
+		CentredText(TEXT("LEVEL CLEAR"), H * .26f, Gold, Big, 1.3f * S);
+		const int32 Secs = FMath::RoundToInt(GM->LevelClock), Par = 90 + 12 * GM->TotalEnemies;
+		const bool bAllSecrets = GM->SecretsFound >= GM->SecretsTotal;
+		const TCHAR* Rank = Secs <= Par ? (bAllSecrets ? TEXT("S") : TEXT("A")) : Secs <= Par * 3 / 2 ? TEXT("B") : TEXT("C");
+		const FLinearColor Dim(.85f, .85f, .85f);
+		CentredText(FString::Printf(TEXT("Monsters   %d / %d"), GM->TotalEnemies, GM->TotalEnemies), H * .26f + 62.f * S, Dim, Med, S);
+		CentredText(FString::Printf(TEXT("Secrets    %d / %d"), GM->SecretsFound, GM->SecretsTotal), H * .26f + 94.f * S, bAllSecrets && GM->SecretsTotal > 0 ? Gold : Dim, Med, S);
+		CentredText(FString::Printf(TEXT("Time   %d:%02d     (par %d:%02d)"), Secs / 60, Secs % 60, Par / 60, Par % 60), H * .26f + 126.f * S, Dim, Med, S);
+		CentredText(FString::Printf(TEXT("Rank  %s"), Rank), H * .26f + 168.f * S, Gold, Big, 1.2f * S);
+		CentredText(TEXT("press N for the next level"), H * .26f + 224.f * S, White, Med, S);
+	}
 }

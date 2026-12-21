@@ -394,6 +394,7 @@ void AQ3Enemy::Tick(float Dt)
 	static const bool bFreeze = FParse::Param(FCommandLine::Get(), TEXT("freeze"));
 	if (bFreeze) { Animate(Dt, false); return; }
 	if (!HasAuthority()) { Animate(Dt, false); return; }                                                    // the server thinks, everybody else just shows it
+	if (StaggerT > 0.f) { StaggerT -= Dt; Animate(Dt, false); return; }
 	AQ3GameMode* GM = AQ3GameMode::Get(GetWorld());
 	if (!GM) return;
 	// the nearest living player, preferring one on this floor
@@ -510,6 +511,16 @@ float AQ3Enemy::TakeDamage(float Dmg, const FDamageEvent& Ev, AController* By, A
 	Health -= Dmg; bAware = true;
 	{ const float Tn = GetWorld()->GetTimeSeconds(); if (Tn >= NextPain && Health > 0.f) { NextPain = Tn + .25f; Q3Sfx::Play(GetWorld(), Q3Sfx::HitFlesh, GetActorLocation(), .5f); Q3Sfx::Play(GetWorld(), Type == EQ3Type::Hound ? Q3Sfx::Snarl : Type == EQ3Type::Floater ? Q3Sfx::Screech : Q3Sfx::Pain, GetActorLocation(), .55f); } }
 	Flash(true); FlashT = .1f;
+	if (!bBoss && Health > 0.f)
+	{
+		const float Tn = GetWorld()->GetTimeSeconds();
+		if (Tn >= NextStagger)
+		{
+			NextStagger = Tn + .7f; StaggerT = Type == EQ3Type::Floater ? .15f : .22f;
+			const FVector Away = (GetActorLocation() - (Causer ? Causer->GetActorLocation() : GetActorLocation())).GetSafeNormal2D();
+			LaunchCharacter(Away * (Type == EQ3Type::Hound ? 140.f : 240.f), true, false);
+		}
+	}
 	Q3Fx::Blood(GetWorld(), GetActorLocation(), (GetActorLocation() - (Causer ? Causer->GetActorLocation() : GetActorLocation() - FVector::UpVector)).GetSafeNormal(), FMath::Clamp(FMath::RoundToInt(Dmg / 6.f), 2, 14), 450.f);
 	if (Health <= 0.f) Die();
 	return Dmg;

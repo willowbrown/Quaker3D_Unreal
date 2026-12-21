@@ -242,6 +242,33 @@ namespace Q3Levels
 		const int32 UpItems = FMath::Max(1, Items / 2 + 1);
 		for (int32 i = 0; i < UpItems; i++) { Put2(1 + R2.RandHelper(Span), TEXT('H')); Put2(R2.RandHelper(NR), TEXT('A')); }
 		for (int32 K = 0; K < UpEnemies; K++) Put2(NR > 1 ? 1 + K % (NR - 1) : 0, TEXT('E'));
+		// ---- secrets: a sealed one-cell alcove behind a cracked wall, holding armor, health or ammo (one from level 2, two from level 9)
+		{
+			struct FCand { int32 X, Y, DX, DY; };
+			TArray<FCand> Cands;
+			static const int32 Dx[4] = { 1, -1, 0, 0 }, Dy[4] = { 0, 0, 1, -1 };
+			auto Rock = [&](int32 X, int32 Y) { return X >= 2 && Y >= 2 && X < S - 2 && Y < S - 2 && Out.At(X, Y) == TEXT('#') && Out.UAt(X, Y) != TEXT('w'); };
+			for (int32 Y = 2; Y < S - 2; Y++) for (int32 X = 2; X < S - 2; X++)
+			{
+				if (Out.At(X, Y) != TEXT('.')) continue;
+				for (int32 D = 0; D < 4; D++)
+				{
+					const int32 WX = X + Dx[D], WY = Y + Dy[D], PX = X + 2 * Dx[D], PY = Y + 2 * Dy[D], QX = Dy[D] != 0 ? 1 : 0, QY = Dx[D] != 0 ? 1 : 0;
+					if (!Rock(WX, WY) || !Rock(WX + QX, WY + QY) || !Rock(WX - QX, WY - QY)) continue;
+					bool bOk = true;
+					for (int32 A = -1; A <= 1 && bOk; A++) for (int32 B = 0; B <= 1; B++) if (!Rock(PX + A * QX + B * Dx[D], PY + A * QY + B * Dy[D])) { bOk = false; break; }
+					if (bOk) Cands.Add({ X, Y, Dx[D], Dy[D] });
+				}
+			}
+			const int32 NSecrets = Level >= 9 ? 2 : Level >= 2 ? 1 : 0;
+			for (int32 K = 0; K < NSecrets && Cands.Num() > 0; K++)
+			{
+				const int32 Pick = Rng.RandHelper(Cands.Num()); const FCand C = Cands[Pick];
+				Out.SecretWalls.Add(FIntPoint(C.X + C.DX, C.Y + C.DY));
+				Out.Set(C.X + 2 * C.DX, C.Y + 2 * C.DY, K == 0 ? (TCHAR)(TEXT('a') + MaxT) : TEXT('H'));
+				Cands.RemoveAll([&](const FCand& O) { return FMath::Abs(O.X - C.X) + FMath::Abs(O.Y - C.Y) < 8; });      // keep them well apart
+			}
+		}
 		return Out;
 	}
 }

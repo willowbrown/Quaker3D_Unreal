@@ -1,4 +1,5 @@
 ﻿#include "Q3Player.h"
+#include "Q3Secret.h"
 #include "Q3GunModel.h"
 #include "Q3Human.h"
 #include "Q3Common.h"
@@ -299,7 +300,7 @@ void AQ3Player::ClientRespawned_Implementation(FRotator Rot)
 	GetCharacterMovement()->SetMovementMode(MOVE_Walking);
 }
 void AQ3Player::ClientLaunch_Implementation(FVector V) { LaunchCharacter(V, true, true); }
-void AQ3Player::ClientHurt_Implementation() { DamageT = .35f; Q3Sfx::Play2D(GetWorld(), Q3Sfx::Hurt, .8f); }
+void AQ3Player::ClientHurt_Implementation() { DamageT = .35f; Q3Sfx::Play2D(GetWorld(), Q3Sfx::Hurt, .8f); Q3Fx::LocalShake(GetActorLocation(), GetActorLocation(), 10.f); }
 void AQ3Player::ClientSfx_Implementation(int32 Id, float Vol) { Q3Sfx::Play2D(GetWorld(), Id, Vol); }
 
 // ------------------------------------------------------------------ shooting (server)
@@ -363,6 +364,7 @@ void AQ3Player::HitScan(const FVector& Muzzle, const FVector& Eye, const FVector
 			UGameplayStatics::ApplyDamage(Bt, (float)Dmg, GetController(), this, nullptr);
 			if (bPierce) { P.AddIgnoredActor(Bt); End = Eye + Dir * Range; continue; }
 		}
+		else if (AQ3SecretWall* Sw = Cast<AQ3SecretWall>(Hit.GetActor())) Sw->Crack((float)Dmg);
 		else Q3Fx::Blast(GetWorld(), Hit.ImpactPoint + Hit.ImpactNormal * 4.f, 9.f, Col, .18f);
 		break;
 	}
@@ -419,6 +421,7 @@ void AQ3Player::Explode(const FVector& At, int32 WI, AActor* Direct)
 	const float R = W.Splash * 100.f;
 	Q3Sfx::Play(GetWorld(), Q3Sfx::Explosion, At, 1.f);
 	Q3Fx::Blast(GetWorld(), At, R * .6f, W.Color, .45f);
+	for (TActorIterator<AQ3SecretWall> It(GetWorld()); It; ++It) if (FVector::Dist(It->GetActorLocation(), At) < R + 200.f) It->Crack(60.f);
 	Q3Combat::Splash(GetWorld(), At, WI, this, this, bBomber ? 1.35f : 1.f, bBomber ? 1.3f : 1.f);
 	// rocket jump: the blast throws you, and hurts a little
 	const float D = FVector::Dist(GetActorLocation(), At);
@@ -472,7 +475,7 @@ float AQ3Player::TakeDamage(float D, const FDamageEvent& Ev, AController* By, AA
 	if (!HasAuthority() || bDead || D <= 0.f || bGod) return 0.f;
 	if (Causer && Causer != this && !Q3Combat::CanHurt(Causer, this)) return 0.f;
 	const float Soak = ArmorTier >= 0 ? FMath::Min(Armor, D * Q3Armors::Get(ArmorTier).Absorb) : 0.f;
-	if (IsLocallyControlled()) { DamageT = .35f; Q3Sfx::Play2D(GetWorld(), Q3Sfx::Hurt, .8f); } else ClientHurt();
+	if (IsLocallyControlled()) { DamageT = .35f; Q3Sfx::Play2D(GetWorld(), Q3Sfx::Hurt, .8f); Q3Fx::LocalShake(GetActorLocation(), GetActorLocation(), FMath::Clamp(D * .5f, 4.f, 20.f)); } else ClientHurt();
 	Armor -= Soak; if (Armor <= 0.5f) { Armor = 0.f; ArmorTier = -1; } Health -= (D - Soak);
 	if (Causer && Causer != this && Cast<AQ3Player>(Causer)) Q3Fx::Blood(GetWorld(), GetActorLocation(), FVector::UpVector, 4, 260.f);
 	if (Health <= 0.f) Die(Causer);

@@ -30,6 +30,7 @@ public:
 	int32 Pct() const { return FMath::Clamp(FMath::CeilToInt(100.f * Health / FMath::Max(1.f, MaxHealth)), 0, 100); }
 	FLinearColor GibColor = FLinearColor::Red;
 private:
+	float StaggerT = 0.f, NextStagger = 0.f;       // a flinch when hit: the monster stops for a moment and is shoved back
 	float AtkT = 0.f, DieT = 0.f, FlashT = 0.f, Phase = 0.f, SpeedSm = 0.f, Seed = 0.f;
 	bool bAware = false, bRoared = false;
 	float NextPain = 0.f, NextSlam = 0.f, NextBall = 0.f, BallAt = 0.f, RestUntil = 0.f, NextShot = 0.f; int32 BallsLeft = 0, BurstLeft = 0;
