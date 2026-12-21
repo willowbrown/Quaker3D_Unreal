@@ -336,14 +336,14 @@ FQ3Level Q3Levels::GenerateOutdoor()
 	for (int32 x : { 9, 11, 12 }) for (int32 z : { 16, 19, 23 }) Put(x, z, TEXT('r'));
 	Put(9, 20, TEXT('H')); Put(11, 17, TEXT('A'));
 	Box(25, 15, 10, 10); Door(25, 19); Door(25, 20); Door(28, 15); Door(28, 24);               // town hall
-	Put(27, 18, TEXT('H')); Put(27, 21, TEXT('A')); Put(29, 19, TEXT('H')); Put(29, 20, TEXT('A'));
-	Box(21, 4, 18, 6); Door(26, 9); Door(26, 4); Door(21, 6); Door(29, 9); Put(24, 6, TEXT('H')); Put(28, 6, TEXT('A'));      // flank buildings
-	Box(21, 30, 18, 6); Door(26, 30); Door(26, 35); Door(21, 33); Door(29, 30); Put(24, 33, TEXT('H')); Put(28, 33, TEXT('A'));
+	Put(27, 18, TEXT('H')); Put(27, 21, TEXT('A')); Put(29, 19, TEXT('H')); Put(29, 20, TEXT('A')); Put(28, 17, TEXT('d'));      // Plate Armor in the contested town hall
+	Box(21, 4, 18, 6); Door(26, 9); Door(26, 4); Door(21, 6); Door(29, 9); Put(24, 6, TEXT('H')); Put(28, 6, TEXT('A')); Put(26, 7, TEXT('c'));      // flank buildings (Combat Armor inside)
+	Box(21, 30, 18, 6); Door(26, 30); Door(26, 35); Door(21, 33); Door(29, 30); Put(24, 33, TEXT('H')); Put(28, 33, TEXT('A')); Put(26, 32, TEXT('c'));
 	for (int32 z = 8; z <= 10; z++) g(16, z) = TEXT('#');                                      // tall free-standing walls: lanes
 	for (int32 z = 29; z <= 31; z++) g(16, z) = TEXT('#');
 	for (int32 z = 17; z <= 22; z++) g(20, z) = TEXT('#');
 	for (int32 x = 17; x <= 19; x++) { g(x, 3) = TEXT('#'); g(x, 36) = TEXT('#'); }
-	Put(17, 19, TEXT('H')); Put(17, 20, TEXT('A')); Put(18, 13, TEXT('A')); Put(18, 26, TEXT('A')); Put(12, 9, TEXT('H')); Put(12, 30, TEXT('H'));
+	Put(17, 19, TEXT('H')); Put(17, 20, TEXT('A')); Put(11, 20, TEXT('b')); Put(18, 13, TEXT('A')); Put(18, 26, TEXT('A')); Put(12, 9, TEXT('H')); Put(12, 30, TEXT('H'));
 	for (int32 z = 0; z < H; z++) for (int32 x = 0; x < W / 2; x++)                           // mirror west -> east
 	{
 		const int32 mx = W - 1 - x; const TCHAR c = g(x, z);

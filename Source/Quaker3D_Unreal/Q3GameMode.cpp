@@ -516,6 +516,24 @@ void AQ3GameMode::Tick(float Dt)
 		static bool bTeamStarted = false; int32 TC = -1;
 		if (IsServer() && !bTeamStarted && FParse::Value(FCommandLine::Get(), TEXT("team="), TC) && LocalP) { bTeamStarted = true; StartTeam(FMath::Clamp(TC, 0, 8)); if (FParse::Param(FCommandLine::Get(), TEXT("fieldview"))) { LocalP->TeleportTo(FVector(6800.f, 8000.f, 100.f), FRotator::ZeroRotator); if (APlayerController* Pc = Cast<APlayerController>(LocalP->GetController())) Pc->SetControlRotation(FRotator(2.f, 30.f, 0.f)); } UE_LOG(LogTemp, Display, TEXT("Q3 team test started class=%d bots=%d"), TC, Bots.Num()); }
 		if (IsServer() && bTeam && LocalP && FParse::Param(FCommandLine::Get(), TEXT("tmtest"))) { static int32 Ts = 0; const float Tn = GetWorld()->GetTimeSeconds(); if (Ts == 0 && Tn > 6.f) { Ts = 1; LocalP->TeleportTo(FlagHome[1] + FVector(0, 0, 100.f), FRotator::ZeroRotator); } else if (Ts == 1 && Tn > 8.f) { Ts = 2; UE_LOG(LogTemp, Display, TEXT("Q3 TMTEST hasFlag=%d state=%d"), LocalP->bHasFlag, FlagState[1]); LocalP->TeleportTo(FlagHome[0] + FVector(0, 0, 100.f), FRotator::ZeroRotator); } else if (Ts == 2 && Tn > 10.f) { Ts = 3; UE_LOG(LogTemp, Display, TEXT("Q3 TMTEST score red=%d blue=%d hasFlag=%d"), TeamScore[0], TeamScore[1], LocalP->bHasFlag); } }
+			if (IsServer() && bTeam && LocalP && FParse::Param(FCommandLine::Get(), TEXT("armorlook")))      // test flag: step onto the town hall armor and log what happens
+			{
+				static int32 As = 0; const float Tn = GetWorld()->GetTimeSeconds();
+				if (As == 0 && Tn > 6.f) { As = 1; UE_LOG(LogTemp, Display, TEXT("Q3 ARMOR before tier=%d armor=%.0f"), LocalP->ArmorTier, LocalP->Armor); LocalP->TeleportTo(Q3::CellCentre(28, 17, 100.f), FRotator::ZeroRotator); }
+				else if (As == 1 && Tn > 8.f) { As = 2; UE_LOG(LogTemp, Display, TEXT("Q3 ARMOR after tier=%d armor=%.0f"), LocalP->ArmorTier, LocalP->Armor); }
+			}
+			if (IsServer() && bTeam && FParse::Param(FCommandLine::Get(), TEXT("botlog")))      // test flag: where are the bots every 4 seconds
+			{
+				static float NextLog = 0.f; const float Tn = GetWorld()->GetTimeSeconds();
+				if (Tn >= NextLog)
+				{
+					NextLog = Tn + 4.f; int32 NB = 0, NP = 0;
+					for (TActorIterator<AQ3Player> It(GetWorld()); It; ++It) NP++;
+					for (TActorIterator<AQ3Bot> It(GetWorld()); It; ++It) { NB++; if (NB <= 3) UE_LOG(LogTemp, Display, TEXT("Q3 BOT t=%.0f team=%d cls=%d pos=%.0f,%.0f dead=%d"), Tn, It->Team, It->Cls, It->GetActorLocation().X, It->GetActorLocation().Y, It->bDead ? 1 : 0); }
+					int32 NArm = 0, NAll = 0; for (TActorIterator<AQ3Pickup> It(GetWorld()); It; ++It) { NAll++; if (It->Code >= TEXT('a') && It->Code <= TEXT('f')) NArm++; }
+					UE_LOG(LogTemp, Display, TEXT("Q3 BOTS t=%.0f bots=%d players=%d pickups=%d armor=%d"), Tn, NB, NP, NAll, NArm);
+				}
+			}
 		if (LocalP && FParse::Param(FCommandLine::Get(), TEXT("savetest")))
 		{
 			const float Ts = GetWorld()->GetTimeSeconds();

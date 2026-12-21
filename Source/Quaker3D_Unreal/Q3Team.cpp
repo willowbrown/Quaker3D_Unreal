@@ -128,6 +128,7 @@ AQ3Bot::AQ3Bot()
 	UCharacterMovementComponent* M = GetCharacterMovement();
 	M->MaxWalkSpeed = 650.f; M->JumpZVelocity = 620.f; M->GravityScale = 1.4f; M->bOrientRotationToMovement = false;
 	M->BrakingDecelerationWalking = 2600.f; M->GroundFriction = 9.f;
+	M->bRunPhysicsWithNoController = true;                                                          // bots have no controller: without this the movement component never runs and they stand still
 	AutoPossessAI = EAutoPossessAI::Disabled;
 	bReplicates = true; SetReplicateMovement(true); SetNetUpdateFrequency(30.f); SetNetCullDistanceSquared(4.0e10f);
 }
@@ -641,7 +642,7 @@ void AQ3GameMode::LoadOutdoor()
 	for (int32 Y = 0; Y < 40; Y++) for (int32 X = 0; X < 60; X++)
 	{
 		const TCHAR C = Lvl.At(X, Y);
-		if (C == TEXT('H') || C == TEXT('A')) if (AQ3Pickup* P = GetWorld()->SpawnActor<AQ3Pickup>(Q3::CellCentre(X, Y, 55.f), FRotator::ZeroRotator, SP)) { P->Init(C); P->bRespawn = true; }
+		if (C == TEXT('H') || C == TEXT('A') || (C >= TEXT('a') && C <= TEXT('f'))) if (AQ3Pickup* P = GetWorld()->SpawnActor<AQ3Pickup>(Q3::CellCentre(X, Y, 55.f), FRotator::ZeroRotator, SP)) { P->Init(C); P->bRespawn = true; }
 	}
 	for (int32 T = 0; T < 2; T++)
 	{
