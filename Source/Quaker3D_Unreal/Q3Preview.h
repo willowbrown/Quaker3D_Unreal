@@ -1,6 +1,7 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "Q3Human.h"
 #include "Q3Preview.generated.h"
 
 class USceneCaptureComponent2D;
@@ -21,5 +22,6 @@ private:
 	UPROPERTY() USceneCaptureComponent2D* Cap = nullptr;
 	UPROPERTY() USceneComponent* Pivot = nullptr;
 	UPROPERTY() USceneComponent* BodyRoot = nullptr;
+	Q3Human::FHuman PH;
 	FString BuiltKey;
 };

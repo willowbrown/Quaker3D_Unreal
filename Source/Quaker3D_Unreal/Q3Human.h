@@ -5,7 +5,8 @@
 
 namespace Q3Human
 {
-	struct FHuman { USceneComponent* LegL = nullptr; USceneComponent* LegR = nullptr; USceneComponent* ArmL = nullptr; USceneComponent* ArmR = nullptr; UStaticMeshComponent* Gun = nullptr; };
+	struct FHuman { USceneComponent* LegL = nullptr; USceneComponent* LegR = nullptr; USceneComponent* ArmL = nullptr; USceneComponent* ArmR = nullptr; UStaticMeshComponent* Gun = nullptr;
+					  USceneComponent* ForeL = nullptr; USceneComponent* ForeR = nullptr; USceneComponent* Rifle = nullptr; USceneComponent* GripL = nullptr; USceneComponent* GripR = nullptr; };
 
 	inline FHuman Build(AActor* O, USceneComponent* Model, const FLinearColor& TC, const FLinearColor& CC, int32 Cls, const FQ3Look& L, bool bHelmet, TArray<UStaticMeshComponent*>* Parts)
 	{
@@ -125,10 +126,12 @@ namespace Q3Human
 		H.ArmL = Q3::Pivot(O, Model, -(ShoulderW * .5f + .02f) * B, .38f, 0); H.ArmR = Q3::Pivot(O, Model, (ShoulderW * .5f + .02f) * B, .38f, 0);
 		for (int32 s = -1; s <= 1; s += 2)
 		{
-			USceneComponent* Ar = s < 0 ? H.ArmL : H.ArmR; const float T = Fm ? .86f : 1.f;
-			A(Ar, 1, 0, -.01f, 0, .14f * T, .16f, .14f * T, Uniform);                                    // shoulder cap
-			A(Ar, 1, 0, -.15f, 0, .095f * T, .3f, .095f * T, Uniform);                                   // upper arm
-			A(Ar, 1, 0, -.29f, -.005f, .085f * T, .09f, .085f * T, Uniform);                             // elbow
+			USceneComponent* Ar0 = s < 0 ? H.ArmL : H.ArmR; const float T = Fm ? .86f : 1.f;
+			USceneComponent* Fore = Q3::Pivot(O, Ar0, 0, -.29f, 0); USceneComponent* Ar = Q3::Pivot(O, Fore, 0, .29f, 0);          // elbow joint, then the forearm and hand built in arm coordinates
+			if (s < 0) H.ForeL = Fore; else H.ForeR = Fore;
+			A(Ar0, 1, 0, -.01f, 0, .14f * T, .16f, .14f * T, Uniform);                                    // shoulder cap
+			A(Ar0, 1, 0, -.15f, 0, .095f * T, .3f, .095f * T, Uniform);                                   // upper arm
+			A(Ar0, 1, 0, -.29f, -.005f, .085f * T, .09f, .085f * T, Uniform);                             // elbow
 			A(Ar, 2, 0, -.34f, 0, .1f * T, .02f, .1f * T, Tn(Uniform, .8f));                              // rolled cuff
 			A(Ar, 1, 0, -.43f, 0, .082f * T, .25f, .082f * T, Skin);                                     // forearm
 			A(Ar, 1, 0, -.55f, 0, .062f * T, .07f, .06f * T, Skin);                                      // wrist
@@ -146,12 +149,16 @@ namespace Q3Human
 		}
 		A(H.ArmL, 0, 0, -.11f, 0, .135f, .07f, .135f, Tn(TC, 1.3f));                                    // team armband
 		A(H.ArmR, 0, .068f, -.1f, 0, .02f, .1f, .08f, Tn(CC, 1.2f));                                    // sleeve patch
-		H.Gun = A(H.ArmR, 0, 0, -.5f, .3f, .09f, .1f, .5f, Gun);                                         // the rifle: body
-		A(H.ArmR, 0, 0, -.49f, .5f, .075f, .08f, .2f, Wood);                                             // handguard
-		A(H.ArmR, 2, 0, -.5f, .68f, .03f, .18f, .03f, Steel, 90.f, 0, 0);                                // barrel
-		A(H.ArmR, 0, 0, -.58f, .24f, .045f, .13f, .07f, Gun, -10.f, 0, 0);                               // magazine
-		A(H.ArmR, 0, 0, -.52f, 0, .06f, .1f, .2f, Wood);                                                 // stock
-		A(H.ArmR, 0, 0, -.44f, .4f, .03f, .04f, .03f, Steel);                                            // sight
+		// the rifle: held at the shoulder, right hand on the grip, left hand under the handguard (the arms are solved to reach those places: see PoseArms)
+		H.Rifle = Q3::Pivot(O, Model, Fm ? .06f : .08f, .36f, .3f);
+		H.Gun = A(H.Rifle, 0, 0, 0, .1f, .06f, .08f, .4f, Gun);                                           // receiver
+		A(H.Rifle, 0, 0, -.01f, .4f, .065f, .065f, .26f, Wood);                                           // handguard
+		A(H.Rifle, 2, 0, .01f, .64f, .028f, .15f, .028f, Steel, 90.f, 0, 0);                              // barrel
+		A(H.Rifle, 0, 0, -.1f, .16f, .04f, .13f, .06f, Gun, -12.f, 0, 0);                                 // magazine
+		A(H.Rifle, 0, 0, -.01f, -.18f, .055f, .1f, .24f, Wood);                                           // stock, against the shoulder
+		A(H.Rifle, 0, 0, -.075f, -.03f, .04f, .09f, .04f, Gun, 15.f, 0, 0);                               // pistol grip
+		A(H.Rifle, 0, 0, .06f, .1f, .03f, .04f, .03f, Steel);                                              // sight
+		H.GripR = Q3::Pivot(O, H.Rifle, 0, -.08f, -.03f); H.GripL = Q3::Pivot(O, H.Rifle, 0, -.06f, .3f);
 		switch (Cls)
 		{
 		case 1: A(Model, 0, 0, .3f, .15f * B, .2f * B, .15f, .03f, Tn(CC, .45f)); A(Model, 0, 0, .15f, .14f * B, .2f * B, .08f, .03f, Tn(CC, .45f)); break;                                                                       // armour plate
@@ -164,5 +171,25 @@ namespace Q3Human
 		case 8: A(Model, 0, 0, .54f, .105f, .22f, .18f, .1f, Black); A(Model, 0, 0, .63f, .125f, .24f, .05f, .03f, Black); break;                      // mask and glasses
 		}
 		return H;
+	}
+
+	// Two-bone arm: the upper arm (29 cm) and forearm (31 cm to the palm) reach for a grip on the rifle, elbow down and out. World space, so the body can be tilted and scaled.
+	inline void Reach(USceneComponent* Sh, USceneComponent* Fore, USceneComponent* Tgt, float Side, const FTransform& ModelT)
+	{
+		const float A = 29.f, Bn = 31.f;
+		const FVector S = Sh->GetComponentLocation(), D = Tgt->GetComponentLocation() - S;
+		const float L = FMath::Clamp((float)D.Size(), FMath::Abs(A - Bn) + 2.f, A + Bn - .5f); const FVector U = D.IsNearlyZero() ? FVector::ForwardVector : D.GetSafeNormal();
+		const float CosT = FMath::Clamp((A * A + L * L - Bn * Bn) / (2.f * A * L), -1.f, 1.f), SinT = FMath::Sqrt(1.f - CosT * CosT);
+		FVector Pole = ModelT.TransformVectorNoScale(FVector(-.25f, Side * .7f, -1.f)); Pole -= U * FVector::DotProduct(Pole, U); Pole = Pole.GetSafeNormal();
+		const FVector E = S + U * (A * CosT) + Pole * (A * SinT), T = S + U * L; const FVector Fw = ModelT.GetUnitAxis(EAxis::X);
+		Sh->SetWorldRotation(FRotationMatrix::MakeFromZX(-(E - S).GetSafeNormal(), Fw).ToQuat());
+		Fore->SetWorldRotation(FRotationMatrix::MakeFromZX(-(T - E).GetSafeNormal(), Fw).ToQuat());
+	}
+	inline void PoseArms(const FHuman& H, USceneComponent* Model, float AimPitch)
+	{
+		if (!H.Rifle || !Model) return;
+		H.Rifle->SetRelativeRotation(FRotator(AimPitch, 0, 0));
+		const FTransform T = Model->GetComponentTransform();
+		Reach(H.ArmL, H.ForeL, H.GripL, -1.f, T); Reach(H.ArmR, H.ForeR, H.GripR, 1.f, T);
 	}
 }

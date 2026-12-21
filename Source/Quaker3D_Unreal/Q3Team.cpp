@@ -155,7 +155,7 @@ void AQ3Bot::BuildModel()
 	const FLinearColor TC = Q3Team::Color(Team), CC = Q3Team::Class(Cls).Color;
 	Model = Q3::Pivot(this, GetCapsuleComponent(), 0, 0, 0);
 	const Q3Human::FHuman H = Q3Human::Build(this, Model, TC, CC, Cls, FQ3Look::Random(LookSeed), Cls == 1 || Cls == 4 || Cls == 5, &Parts);
-	LegL = H.LegL; LegR = H.LegR; ArmL = H.ArmL; ArmR = H.ArmR; GunMesh = H.Gun;
+	LegL = H.LegL; LegR = H.LegR; ArmL = H.ArmL; ArmR = H.ArmR; GunMesh = H.Gun; ForeL = H.ForeL; ForeR = H.ForeR; Rifle = H.Rifle; GripL = H.GripL; GripR = H.GripR;
 }
 
 void AQ3Bot::Setup(int32 InTeam, int32 InCls)
@@ -430,7 +430,7 @@ void AQ3Bot::Tick(float Dt)
 	const float V = GetVelocity().Size2D() / 700.f; WalkT += Dt * (2.f + V * 9.f);
 	const float Sw = FMath::Sin(WalkT) * 38.f * FMath::Min(1.f, V * 1.5f);
 	if (LegL) LegL->SetRelativeRotation(FRotator(Sw, 0, 0)); if (LegR) LegR->SetRelativeRotation(FRotator(-Sw, 0, 0));
-	if (ArmL) ArmL->SetRelativeRotation(FRotator(-Sw * .7f, 0, 0)); if (ArmR) ArmR->SetRelativeRotation(FRotator(-70.f * (T < NextShot + .12f ? 1.f : .35f), 0, 0));
+	if (Rifle) { Q3Human::FHuman Hh; Hh.ArmL = ArmL; Hh.ArmR = ArmR; Hh.ForeL = ForeL; Hh.ForeR = ForeR; Hh.Rifle = Rifle; Hh.GripL = GripL; Hh.GripR = GripR; Q3Human::PoseArms(Hh, Model, 0.f); }
 	if (!HasAuthority()) return;
 	if (bDead) { if (T >= RespawnAt && !GM->bMatchOver) Respawn(); return; }
 	if (GM->bMatchOver || FParse::Param(FCommandLine::Get(), TEXT("freeze"))) return;

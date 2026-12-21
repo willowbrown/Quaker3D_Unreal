@@ -96,6 +96,7 @@ private:
 	int32 AppliedStance = 0;
 	bool bViewInit = false, bViewLocal = false, bLookSent = false; int32 BodyKey = -1;
 	UPROPERTY() USceneComponent* Body = nullptr;
+	UPROPERTY() USceneComponent* BodyForeL = nullptr; UPROPERTY() USceneComponent* BodyForeR = nullptr; UPROPERTY() USceneComponent* BodyRifle = nullptr; UPROPERTY() USceneComponent* BodyGripL = nullptr; UPROPERTY() USceneComponent* BodyGripR = nullptr; UPROPERTY() USceneComponent* BodyArmL = nullptr; UPROPERTY() USceneComponent* BodyArmR = nullptr;
 	UPROPERTY() USceneComponent* BodyLegL = nullptr;
 	UPROPERTY() USceneComponent* BodyLegR = nullptr;
 	float WalkT = 0.f, AimK = .5f, LastAimSent = -1.f, StepD = 0.f;

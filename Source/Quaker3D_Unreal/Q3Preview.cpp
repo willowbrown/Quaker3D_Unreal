@@ -38,14 +38,16 @@ void AQ3Preview::Tick(float Dt)
 {
 	Super::Tick(Dt);
 	if (!bShow || !Cap) return;
+	{ static bool bY = false; if (!bY) { bY = true; float Yw; if (FParse::Value(FCommandLine::Get(), TEXT("-charyaw="), Yw)) Yaw = Yw; } }
 	const FQ3Look& L = FQ3Look::Mine(); const FString Key = L.ToStr();
 	if (!BodyRoot || Key != BuiltKey)
 	{
 		if (BodyRoot) { TArray<USceneComponent*> Kids; BodyRoot->GetChildrenComponents(true, Kids); for (USceneComponent* K : Kids) K->DestroyComponent(); BodyRoot->DestroyComponent(); }
 		BodyRoot = Q3::Pivot(this, Pivot, 0, 0.f, 0); BuiltKey = Key;
-		Q3Human::Build(this, BodyRoot, FLinearColor(.25f, .5f, 1.f), FLinearColor(.72f, .62f, .38f), 1, L, false, nullptr);
+		PH = Q3Human::Build(this, BodyRoot, FLinearColor(.25f, .5f, 1.f), FLinearColor(.72f, .62f, .38f), 1, L, false, nullptr);
 		BodyRoot->SetRelativeLocation(FVector(0, 0, 70.f));
 	}
 	Pivot->SetRelativeRotation(FRotator(0, Yaw, 0));
+	Q3Human::PoseArms(PH, BodyRoot, 0.f);
 	Cap->CaptureScene();
 }

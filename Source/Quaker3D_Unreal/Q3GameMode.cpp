@@ -546,7 +546,7 @@ void AQ3GameMode::Tick(float Dt)
 			if (IsServer() && bTeam && LocalP && FParse::Param(FCommandLine::Get(), TEXT("mirrorlook")))      // test flag: stand in the town hall facing its mirror
 			{
 				static bool bMl = false;
-				if (!bMl && GetWorld()->GetTimeSeconds() > 6.f) { bMl = true; LocalP->TeleportTo(FVector(11800.f, 7250.f, 100.f), FRotator(0, -90.f, 0)); if (AController* Ct = LocalP->GetController()) Ct->SetControlRotation(FRotator(0, -90.f, 0)); }
+				if (!bMl && GetWorld()->GetTimeSeconds() > 6.f) { bMl = true; LocalP->TeleportTo(FVector(11800.f, 6950.f, 100.f), FRotator(0, -90.f, 0)); if (AController* Ct = LocalP->GetController()) Ct->SetControlRotation(FRotator(0, -90.f, 0)); }
 			}
 			if (IsServer() && bTeam && FParse::Param(FCommandLine::Get(), TEXT("botlog")))      // test flag: where are the bots every 4 seconds
 			{

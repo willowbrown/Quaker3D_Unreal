@@ -74,7 +74,7 @@ private:
 	UPROPERTY() TArray<UStaticMeshComponent*> Parts;
 	UPROPERTY() USceneComponent* Model = nullptr;
 	UPROPERTY() USceneComponent* LegL = nullptr; UPROPERTY() USceneComponent* LegR = nullptr;
-	UPROPERTY() USceneComponent* ArmL = nullptr; UPROPERTY() USceneComponent* ArmR = nullptr;
+	UPROPERTY() USceneComponent* ArmL = nullptr; UPROPERTY() USceneComponent* ArmR = nullptr; UPROPERTY() USceneComponent* ForeL = nullptr; UPROPERTY() USceneComponent* ForeR = nullptr; UPROPERTY() USceneComponent* Rifle = nullptr; UPROPERTY() USceneComponent* GripL = nullptr; UPROPERTY() USceneComponent* GripR = nullptr;
 	UPROPERTY() UStaticMeshComponent* GunMesh = nullptr;
 	void BuildModel();
 	void Think(float T, float Dt);

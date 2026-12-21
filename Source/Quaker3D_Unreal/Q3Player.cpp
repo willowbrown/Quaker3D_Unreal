@@ -126,8 +126,8 @@ void AQ3Player::BuildBody()
 	Body = Q3::Pivot(this, GetCapsuleComponent(), 0, 0, 0);
 	const FQ3Look Lk = LookStr.IsEmpty() ? FQ3Look::Random(Pid * 7 + 3) : FQ3Look::Parse(LookStr);
 	const Q3Human::FHuman H = Q3Human::Build(this, Body, TC, CC, Cls, Lk, bT && (Cls == 1 || Cls == 4 || Cls == 5), nullptr);
+	BodyLegL = H.LegL; BodyLegR = H.LegR; BodyArmL = H.ArmL; BodyArmR = H.ArmR; BodyForeL = H.ForeL; BodyForeR = H.ForeR; BodyRifle = H.Rifle; BodyGripL = H.GripL; BodyGripR = H.GripR;
 	BodyKey = BodyKeyOf(bT, Team, Cls, Pid, LookStr);
-	BodyKey = ((GM && GM->bTeam) ? 1000 : 0) + Team * 100 + Cls + Pid * 10000 + (int32)(GetTypeHash(LookStr) & 0xFFFF) * 100000;
 }
 
 void AQ3Player::UpdateView()
@@ -162,6 +162,7 @@ void AQ3Player::UpdateView()
 	const float Sw = FMath::Sin(WalkT) * 38.f * FMath::Min(1.f, GetVelocity().Size2D() / 450.f);
 	if (BodyLegL) BodyLegL->SetRelativeRotation(FRotator(Sw, 0, 0));
 	if (BodyLegR) BodyLegR->SetRelativeRotation(FRotator(-Sw, 0, 0));
+	if (BodyRifle) { Q3Human::FHuman Hh; Hh.ArmL = BodyArmL; Hh.ArmR = BodyArmR; Hh.ForeL = BodyForeL; Hh.ForeR = BodyForeR; Hh.Rifle = BodyRifle; Hh.GripL = BodyGripL; Hh.GripR = BodyGripR; Q3Human::PoseArms(Hh, Body, FMath::ClampAngle(GetBaseAimRotation().Pitch, -80.f, 80.f)); }
 }
 
 // ------------------------------------------------------------------ the server's part of every frame
