@@ -523,7 +523,7 @@ void AQ3GameMode::Tick(float Dt)
 	Q3Sfx::AmbientTick(GetWorld(), Menu == EQ3Menu::None ? (GameKind == 2 ? 1 : 0) : -1);
 	LanTick();
 	{ static bool bGc = false; if (!bGc && FParse::Param(FCommandLine::Get(), TEXT("gencheck"))) { bGc = true; GenCheck(); } }      // test flag
-	{ FString UArg; static bool bUj = false; if (!bUj && FParse::Value(FCommandLine::Get(), TEXT("joinunity="), UArg) && GetWorld()->GetRealTimeSeconds() > 4.f) { bUj = true; UE_LOG(LogTemp, Display, TEXT("Q3 joining Unity host %s"), *UArg); JoinUnity(UArg); } }      // test flag
+	{ FString UArg; static bool bUj = false; if (!bUj && FParse::Value(FCommandLine::Get(), TEXT("joinunity="), UArg) && GetWorld()->GetRealTimeSeconds() > 4.f) { bUj = true; UE_LOG(LogTemp, Display, TEXT("Q3 joining Unity host %s"), *UArg); JoinAny(UArg); } }      // test flag
 	if (ULink.IsValid()) UnityTick(Dt);
 	AQ3Player* LocalP = Cast<AQ3Player>(UGameplayStatics::GetPlayerPawn(this, 0));
 	Q3Sfx::EerieTick(GetWorld(), Menu == EQ3Menu::None, GameKind == 0 && !IsNetGame(), LocalP ? LocalP->Health : 100.f, LocalP && LocalP->bDead);

@@ -74,6 +74,8 @@ void AQ3GameMode::UnityFire(AQ3Player* P, int32 Weapon)
 void AQ3GameMode::UnityTick(float Dt)
 {
 	FQ3UnityLink& L = *ULink; L.Pump();
+	if (bUFallback && !bUnity && L.State == FQ3UnityLink::EState::Connecting && FPlatformTime::Seconds() > UFallbackAt) { bUFallback = false; L.Close(true); UnityStatus.Empty(); JoinGame(UFallbackAddr); return; }
+	if (L.State != FQ3UnityLink::EState::Connecting) bUFallback = false;
 	if (!bUnity)
 	{
 		if (L.State == FQ3UnityLink::EState::Connecting || L.State == FQ3UnityLink::EState::Failed) UnityStatus = L.Status;
@@ -286,4 +288,12 @@ void AQ3GameMode::GenCheck()
 			if (D.bStairs) for (TCHAR c : D.U) { if (c == TEXT('E')) En++; else if (c >= TEXT('1') && c <= TEXT('9')) Wp++; }
 			UE_LOG(LogTemp, Display, TEXT("Q3 GEN level %d pvp=%s size=%d enemies=%d bosses=%d spawns=%d weapons=%d stairs=%s links=%d"), l + 1, pv ? TEXT("True") : TEXT("False"), D.Size, En, Bs, Pl, Wp, D.bStairs ? TEXT("True") : TEXT("False"), D.Links.Num());
 		}
+}
+
+void AQ3GameMode::JoinAny(const FString& Address)
+{
+	// the host may be the Unity game or another Unreal game: ask it the Unity way for a moment, and if nobody answers join it the Unreal way
+	JoinUnity(Address);
+	if (ULink.IsValid() && ULink->State == FQ3UnityLink::EState::Connecting) { bUFallback = true; UFallbackAt = FPlatformTime::Seconds() + 2.5; UFallbackAddr = Address; UnityStatus = TEXT("Connecting ..."); }
+	else JoinGame(Address);
 }

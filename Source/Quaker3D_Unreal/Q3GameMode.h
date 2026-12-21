@@ -140,6 +140,8 @@ public:
 	bool bUnity = false; FString UnityStatus;
 	TSharedPtr<class FQ3UnityLink> ULink;
 	void JoinUnity(const FString& Address);
+	void JoinAny(const FString& Address);
+	bool bUFallback = false; double UFallbackAt = 0; FString UFallbackAddr;                       // "Join" tries a Unity host first, then an Unreal one
 	void UnityFire(class AQ3Player* P, int32 Weapon);
 	void UnityTick(float Dt);
 	void StartUnityClient();
