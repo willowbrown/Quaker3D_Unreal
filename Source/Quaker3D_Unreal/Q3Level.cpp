@@ -164,8 +164,8 @@ namespace Q3Levels
 			if (bHasStairs && K == MaxT && MaxT >= 1) { UpA = K; continue; }
 			Put(Rooms[Rng.RandHelper(N)], (TCHAR)(TEXT('a') + K));
 		}
-		if (!bCompat)                                                                      // Unreal-only: twice the armor lying around (a joined Unity game keeps the host's count)
-			for (int32 K2 = FMath::Max(0, MaxT - 1); K2 <= MaxT; K2++) if (!(bHasStairs && K2 == MaxT && MaxT >= 1)) Put(Rooms[Rng.RandHelper(N)], (TCHAR)(TEXT('a') + K2));
+		{                                                                                  // a second helping, the same in the Unity game: twice the armor lying around
+			for (int32 K2 = bPvp ? 0 : FMath::Max(0, MaxT - 1); K2 <= MaxT; K2++) if (!(bHasStairs && K2 == MaxT && MaxT >= 1)) Put(Rooms[Rng.RandHelper(N)], (TCHAR)(TEXT('a') + K2)); }
 
 		auto Rnd = [&](float V) { return bCompat ? (int32)FMath::RoundHalfToEven(V) : FMath::RoundToInt(V); };      // .NET rounds halves to even
 		int32 NE = 0, UpEnemies = 0;
