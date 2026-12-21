@@ -9,6 +9,7 @@
 AQ3Preview::AQ3Preview()
 {
 	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bTickEvenWhenPaused = true;                                                         // the menus pause the game; the picture must keep drawing
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 }
 
@@ -49,5 +50,6 @@ void AQ3Preview::Tick(float Dt)
 	}
 	Pivot->SetRelativeRotation(FRotator(0, Yaw, 0));
 	Q3Human::PoseArms(PH, BodyRoot, 0.f, FParse::Param(FCommandLine::Get(), TEXT("charaim")) ? 1.f : 0.f);
-	Cap->CaptureScene();
+	Cap->CaptureScene(); ++NTick;
+	{ TArray<USceneComponent*> Kids; if (BodyRoot) BodyRoot->GetChildrenComponents(true, Kids); Dbg = FString::Printf(TEXT("ticks=%d reg=%d tgt=%d show=%d kids=%d rt=%dx%d res=%d vis=%d loc=%.0f"), NTick, (int)Cap->IsRegistered(), (int)(Cap->TextureTarget == RT), Cap->ShowOnlyActors.Num(), Kids.Num(), RT ? RT->SizeX : 0, RT ? RT->SizeY : 0, RT && RT->GameThread_GetRenderTargetResource() ? 1 : 0, (int)Cap->IsVisible(), GetActorLocation().Z); }
 }

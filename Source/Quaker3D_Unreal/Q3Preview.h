@@ -17,7 +17,7 @@ public:
 	virtual void Tick(float Dt) override;
 	void Setup();
 	UPROPERTY() UTextureRenderTarget2D* RT = nullptr;
-	float Yaw = 12.f; bool bShow = false;
+	float Yaw = 12.f; bool bShow = false; FString Dbg; int32 NTick = 0;
 private:
 	UPROPERTY() USceneCaptureComponent2D* Cap = nullptr;
 	UPROPERTY() USceneComponent* Pivot = nullptr;

@@ -186,6 +186,7 @@ void AQ3Hud::DrawMenu(AQ3GameMode* GM, APlayerController* PC)
 			if (bDown && MX >= PX && MX <= PX + PW && MY >= PY && MY <= PY + PH) GM->Preview->Yaw += (MX - LastMX) * .6f;
 			LastMX = MX;
 			CentredText(TEXT("Drag to turn"), PY + PH + 6.f * Sc, FLinearColor(.7f, .7f, .7f), Med, .8f * Sc);
+			if (FParse::Param(FCommandLine::Get(), TEXT("previewdebug"))) CentredText(GM->Preview->Dbg, PY + PH + 30.f * Sc, FLinearColor(1.f, 1.f, .3f), Med, .7f * Sc);
 		}
 		const float By = H - 70.f * Sc;
 		if (Button(TEXT("Randomize"), W * .5f - 300.f * Sc, By, 280.f * Sc, BH)) { const FQ3Look R = FQ3Look::Random(FMath::RandRange(1, 100000), L.Female); L.Skin = R.Skin; L.HairStyle = R.HairStyle; L.HairCol = R.HairCol; L.EyeCol = R.EyeCol; for (int32 i = 0; i < FQ3Look::NF; i++) L.F[i] = R.F[i]; }
