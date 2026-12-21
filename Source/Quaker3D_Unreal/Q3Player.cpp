@@ -8,6 +8,7 @@
 #include "Q3Fx.h"
 #include "Q3Sfx.h"
 #include "Q3Team.h"
+#include "Q3Mirror.h"
 #include "Q3GameMode.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -139,11 +140,12 @@ void AQ3Player::UpdateView()
 	}
 	if (bLocal && GunModels.Num() == 0) { for (int32 w = 0; w < Q3Weapons::Count; w++) { USceneComponent* M = Q3Gun::Build(this, Gun, w, true); M->SetVisibility(false, true); GunModels.Add(M); } GunShown = -1; }
 	if (bLocal && GunShown != Cur) { if (GunModels.IsValidIndex(GunShown)) GunModels[GunShown]->SetVisibility(false, true); GunShown = Cur; if (GunModels.IsValidIndex(Cur)) GunModels[Cur]->SetVisibility(true, true); }
-	if (bLocal) { if (Body) Body->SetVisibility(false, true); return; }
+	if (bLocal && !AQ3Mirror::bAny) { if (Body) Body->SetVisibility(false, true); return; }
+	// with a mirror in the level the local player has a body too, drawn for the mirror camera only (the player's own eyes do not see it)
 	AQ3GameMode* GM = AQ3GameMode::Get(GetWorld());
 	const int32 Pid = GetPlayerState() ? GetPlayerState()->GetPlayerId() : 0;
 	const int32 Key = ((GM && GM->bTeam) ? 1000 : 0) + Team * 100 + Cls + Pid * 10000;
-	if (!Body || Key != BodyKey) BuildBody();
+	if (!Body || Key != BodyKey) { BuildBody(); if (bLocal) { TArray<USceneComponent*> Kids; Body->GetChildrenComponents(true, Kids); for (USceneComponent* K : Kids) if (UPrimitiveComponent* Pc = Cast<UPrimitiveComponent>(K)) Pc->SetOwnerNoSee(true); } }
 	const AQ3Player* Me = Cast<AQ3Player>(UGameplayStatics::GetPlayerPawn(this, 0));
 	const bool bHide = bCloak && GM && GM->bTeam && (!Me || Me->Team != Team);
 	Body->SetVisibility(!bHide, true);

@@ -34,6 +34,7 @@
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerState.h"
 #include "Net/UnrealNetwork.h"
+#include "Q3Mirror.h"
 
 // ------------------------------------------------------------------ the nine classes
 const FQ3Class& Q3Team::Class(int32 I)
@@ -591,6 +592,8 @@ void AQ3LevelActor::BuildOutdoor(const FQ3Level& L)
 		}
 		for (int32 i = 0; i < DN; i++) DI[i]->AddInstances(DT[i], false);
 	}
+	// a floor-to-ceiling mirror on the north wall of the town hall, between its two doors (the walls are four metres to a cell: cells 29 and 30 of the wall at row 15)
+	if (!IsRunningDedicatedServer()) if (AQ3Mirror* Mr = GetWorld()->SpawnActor<AQ3Mirror>()) Mr->Setup(this, FVector(12000.f, 6403.f, Q3::WallH * .5f), FVector(0, 1, 0), 800.f, Q3::WallH);
 }
 
 void AQ3GameMode::BuildSky()

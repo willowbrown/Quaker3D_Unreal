@@ -538,6 +538,11 @@ void AQ3GameMode::Tick(float Dt)
 					for (int32 i = 0; i < 4; i++) if (AQ3Pickup* Pk = GetWorld()->SpawnActor<AQ3Pickup>(ShowAt + Fw * 250.f + Rt * (i - 1.5f) * 75.f - FVector(0, 0, 30.f), FRotator::ZeroRotator, SP)) Pk->Init(Codes[i]);
 				}
 			}
+			if (IsServer() && bTeam && LocalP && FParse::Param(FCommandLine::Get(), TEXT("mirrorlook")))      // test flag: stand in the town hall facing its mirror
+			{
+				static bool bMl = false;
+				if (!bMl && GetWorld()->GetTimeSeconds() > 6.f) { bMl = true; LocalP->TeleportTo(FVector(11800.f, 8000.f, 100.f), FRotator(0, -90.f, 0)); if (AController* Ct = LocalP->GetController()) Ct->SetControlRotation(FRotator(0, -90.f, 0)); }
+			}
 			if (IsServer() && bTeam && FParse::Param(FCommandLine::Get(), TEXT("botlog")))      // test flag: where are the bots every 4 seconds
 			{
 				static float NextLog = 0.f; const float Tn = GetWorld()->GetTimeSeconds();
