@@ -236,13 +236,13 @@ void AQ3Hud::DrawAutomap(AQ3GameMode* GM, AQ3Player* P)
 	const int32 F = (L.bStairs && P->GetActorLocation().Z > Q3::UpZ * .5f) ? 1 : 0;
 	if (GM->Seen[F].Num() != S * S) return;
 	const float PX = P->GetActorLocation().X / Q3::Cell, PY = P->GetActorLocation().Y / Q3::Cell;
-	float Bx, By, Size, Cell, VX, VY;                      // the box; the cell size; the world cell at the box's bottom-left
-	if (GM->MapMode == 1) { Size = 210.f * Z; Bx = W - Size - 20.f * Z; By = 60.f * Z; const float View = 21.f; Cell = Size / View; VX = PX - View / 2.f; VY = PY - View / 2.f; }
-	else { Size = FMath::Min(H, W) * .8f; Bx = (W - Size) * .5f; By = (H - Size) * .5f; Cell = Size / S; VX = 0.f; VY = 0.f; }
+	float Bx, By, Size, MapCell, VX, VY;                      // the box; the cell size; the world cell at the box's bottom-left
+	if (GM->MapMode == 1) { Size = 210.f * Z; Bx = W - Size - 20.f * Z; By = 60.f * Z; const float View = 21.f; MapCell = Size / View; VX = PX - View / 2.f; VY = PY - View / 2.f; }
+	else { Size = FMath::Min(H, W) * .8f; Bx = (W - Size) * .5f; By = (H - Size) * .5f; MapCell = Size / S; VX = 0.f; VY = 0.f; }
 	DrawRect(FLinearColor(0, 0, 0, GM->MapMode == 2 ? .72f : .55f), Bx, By, Size, Size);
 	// screen x grows with the grid y (to the right), screen y grows upward with the grid x (the way you face at the start)
-	auto ToScreen = [&](float GX, float GY) { return FVector2D(Bx + (GY - VY) * Cell, By + Size - (GX - VX) * Cell); };
-	const int32 X0 = FMath::Max(0, FMath::FloorToInt(VX)), X1 = FMath::Min(S - 1, FMath::CeilToInt(VX + Size / Cell)), Y0 = FMath::Max(0, FMath::FloorToInt(VY)), Y1 = FMath::Min(S - 1, FMath::CeilToInt(VY + Size / Cell));
+	auto ToScreen = [&](float GX, float GY) { return FVector2D(Bx + (GY - VY) * MapCell, By + Size - (GX - VX) * MapCell); };
+	const int32 X0 = FMath::Max(0, FMath::FloorToInt(VX)), X1 = FMath::Min(S - 1, FMath::CeilToInt(VX + Size / MapCell)), Y0 = FMath::Max(0, FMath::FloorToInt(VY)), Y1 = FMath::Min(S - 1, FMath::CeilToInt(VY + Size / MapCell));
 	for (int32 X = X0; X <= X1; X++) for (int32 Y = Y0; Y <= Y1; Y++)
 	{
 		if (!GM->Seen[F][Y * S + X]) continue;
@@ -254,7 +254,7 @@ void AQ3Hud::DrawAutomap(AQ3GameMode* GM, AQ3Player* P)
 			if (!bEdge) continue;
 		}
 		const FVector2D S0 = ToScreen(X + 1.f, Y);
-		float RX = S0.X, RY = S0.Y, RW = Cell + .5f, RH = Cell + .5f;
+		float RX = S0.X, RY = S0.Y, RW = MapCell + .5f, RH = MapCell + .5f;
 		if (RX < Bx) { RW -= Bx - RX; RX = Bx; } if (RY < By) { RH -= By - RY; RY = By; }
 		if (RX + RW > Bx + Size) RW = Bx + Size - RX; if (RY + RH > By + Size) RH = By + Size - RY;
 		if (RW > 0.f && RH > 0.f) DrawRect(Col, RX, RY, RW, RH);
@@ -274,7 +274,7 @@ void AQ3Hud::DrawAutomap(AQ3GameMode* GM, AQ3Player* P)
 		const float D = 9.f * Z; DrawRect(FLinearColor::White, Q.X - D / 2 - 1.f, Q.Y - D / 2 - 1.f, D + 2.f, D + 2.f); DrawRect(Q3Team::Color(It->Team), Q.X - D / 2 + 1.f, Q.Y - D / 2 + 1.f, D - 2.f, D - 2.f);
 	}
 	{ // you: an arrow pointing the way you face
-		const FVector2D Q = ToScreen(PX, PY); const float Yaw = FMath::DegreesToRadians(P->GetControlRotation().Yaw); const float A = FMath::Max(14.f * Z, Cell * 1.3f);
+		const FVector2D Q = ToScreen(PX, PY); const float Yaw = FMath::DegreesToRadians(P->GetControlRotation().Yaw); const float A = FMath::Max(14.f * Z, MapCell * 1.3f);
 		const FVector2D Dir(FMath::Sin(Yaw), -FMath::Cos(Yaw)), Side(-Dir.Y, Dir.X);
 		const FVector2D Tip = Q + Dir * A * .6f, Tail = Q - Dir * A * .4f;
 		const FLinearColor G(.4f, 1.f, .5f);
