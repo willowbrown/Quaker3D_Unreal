@@ -34,6 +34,7 @@
 #include "Misc/ConfigCacheIni.h"
 #include "Misc/Parse.h"
 #include "HAL/PlatformTime.h"
+#include "Q3Fire.h"
 #include "EngineUtils.h"
 #include "Engine/World.h"
 #include "UnrealClient.h"
@@ -554,6 +555,21 @@ void AQ3GameMode::Tick(float Dt)
 				static bool bFl = false;
 				if (!bFl && GetWorld()->GetTimeSeconds() > 5.f) { bFl = true; const FVector F0 = FlagHome[0]; UE_LOG(LogTemp, Display, TEXT("Q3 FLAG0 %.0f,%.0f,%.0f  state=%d actor=%s hidden=%d"), F0.X, F0.Y, F0.Z, FlagState[0], Flags[0] ? *Flags[0]->GetActorLocation().ToString() : TEXT("none"), Flags[0] ? (int)Flags[0]->IsHidden() : -1); LocalP->TeleportTo(F0 + FVector(0.f, -250.f, 100.f), FRotator(0, 90.f, 0)); if (AController* Ct = LocalP->GetController()) Ct->SetControlRotation(FRotator(0, 90.f, 0)); }
 			}
+			if (IsServer() && LocalP && FParse::Param(FCommandLine::Get(), TEXT("firelook")))      // test flag: stand a few metres from the nearest brazier, facing it
+			{
+				static bool bFi = false;
+				if (!bFi && GetWorld()->GetTimeSeconds() > 5.f)
+				{
+					bFi = true; AQ3Fire* Best = nullptr; float BD = 1e12f;
+					for (TActorIterator<AQ3Fire> It(GetWorld()); It; ++It) { const float D = FVector::DistSquared(It->GetActorLocation(), LocalP->GetActorLocation()); if (D < BD) { BD = D; Best = *It; } }
+					if (Best)
+					{
+						const FVector Fp = Best->GetActorLocation(); FVector Dr = (LocalP->GetActorLocation() - Fp); Dr.Z = 0.f; Dr = Dr.GetSafeNormal();
+						const FRotator Rt = (-Dr).Rotation(); LocalP->TeleportTo(Fp + Dr * 300.f + FVector(0, 0, 0.f), Rt); if (AController* Ct = LocalP->GetController()) Ct->SetControlRotation(FRotator(8.f, Rt.Yaw, 0.f));
+						UE_LOG(LogTemp, Display, TEXT("Q3 FIRELOOK at %s"), *Fp.ToString());
+					}
+				}
+			}
 			if (IsServer() && bTeam && FParse::Param(FCommandLine::Get(), TEXT("botlog")))      // test flag: where are the bots every 4 seconds
 			{
 				static float NextLog = 0.f; const float Tn = GetWorld()->GetTimeSeconds();
@@ -751,28 +767,13 @@ void AQ3LevelActor::AddBrazier(const FVector& At)
 	auto P = [&](int32 Kind, float DX, float DZ, float SX, float SY, float SZ, const FLinearColor& C) { return Q3::Prim(this, RootComponent, Kind, (At.Y + 0) / 100.f + DX, (At.Z + DZ) / 100.f, At.X / 100.f, SX, SY, SZ, C); };
 	P(2, 0, 45.f, .12f, .45f, .12f, FLinearColor(.1f, .1f, .12f));                 // stand
 	P(2, 0, 95.f, .55f, .1f, .55f, FLinearColor(.14f, .14f, .16f));                // bowl
-	FFire F; F.Ph = FMath::FRand() * 10.f;
-	auto Fl = [&](float R, float Hh, const FLinearColor& C) { return Q3::Cone(this, RootComponent, (At.Y) / 100.f, (At.Z + 100.f) / 100.f, At.X / 100.f, 0, 0, 0, R, Hh, C); };
-	F.F[0] = Fl(.24f, .7f, FLinearColor(1.f, .22f, .04f) * 2.f);
-	F.F[1] = Fl(.17f, .6f, FLinearColor(1.f, .55f, .1f) * 3.f);
-	F.F[2] = Fl(.09f, .45f, FLinearColor(1.f, .95f, .5f) * 3.f);
-	for (int32 i = 0; i < 3; i++) F.B[i] = F.F[i]->GetRelativeScale3D();
-	UPointLightComponent* Lt = NewObject<UPointLightComponent>(this);
-	Lt->SetupAttachment(RootComponent); Lt->RegisterComponent(); Lt->SetWorldLocation(At + FVector(0, 0, 150.f));
-	Lt->SetIntensity(1800.f); Lt->SetAttenuationRadius(950.f); Lt->SetLightColor(FLinearColor(1.f, .55f, .2f)); Lt->SetCastShadows(false);
-	F.Lt = Lt; Fires.Add(F);
+	FActorSpawnParameters SP; SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;       // real flames: soft puffs, a core, embers and smoke (see Q3Fire.cpp)
+	if (AQ3Fire* Fire = GetWorld()->SpawnActor<AQ3Fire>(At + FVector(0, 0, 100.f), FRotator::ZeroRotator, SP)) { Fire->Init(1.2f); Fire->AttachToActor(this, FAttachmentTransformRules::KeepWorldTransform); }
 }
 
 void AQ3LevelActor::Tick(float Dt)
 {
 	Super::Tick(Dt);
-	const float T = GetWorld()->GetTimeSeconds();
-	for (FFire& F : Fires)
-	{
-		const float N = .5f + .5f * FMath::Sin(T * 13.f + F.Ph) * FMath::Sin(T * 7.3f + F.Ph * 1.7f);
-		for (int32 i = 0; i < 3; i++) if (F.F[i]) { const float K = .8f + .45f * FMath::Sin(T * (9.f + i * 4.f) + F.Ph + i); F.F[i]->SetRelativeScale3D(FVector(F.B[i].X * (1.f + .12f * (1.f - K)), F.B[i].Y * (1.f + .12f * (1.f - K)), F.B[i].Z * K)); }
-		if (F.Lt) F.Lt->SetIntensity(1500.f + 600.f * N);
-	}
 }
 
 // ------------------------------------------------------------------ health, ammo and armor boxes that turn up while you play

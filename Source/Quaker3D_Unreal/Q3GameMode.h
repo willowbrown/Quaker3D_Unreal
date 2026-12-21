@@ -29,8 +29,6 @@ public:
 	void BuildOutdoor(const FQ3Level& L);
 private:
 	void AddBrazier(const FVector& At);
-	struct FFire { UStaticMeshComponent* F[3]; FVector B[3]; class UPointLightComponent* Lt; float Ph; };
-	TArray<FFire> Fires;
 };
 
 UCLASS()
