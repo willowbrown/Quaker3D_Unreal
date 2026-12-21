@@ -483,6 +483,7 @@ void AQ3LevelActor::BuildOutdoor(const FQ3Level& L)
 			DI[i]->SetStaticMesh(Def[i].Kind == 0 ? Q3::CubeMesh() : Def[i].Kind == 1 ? Q3::SphereMesh() : Def[i].Kind == 2 ? Q3::ConeMesh() : Q3::CylMesh());
 			DI[i]->SetMaterial(0, Q3::Shared(Def[i].Col));
 			DI[i]->SetCollisionEnabled(ECollisionEnabled::NoCollision); DI[i]->SetCastShadow(i == TRUNK || i == PINE || i == LEAF || i == ROCK || i == BUSH);
+				if (i == BLADE0 || i == BLADE1 || i == BLADE2) DI[i]->SetCullDistances(0, 9000);                                // far blades are not drawn: thousands of them would only cost speed
 			DI[i]->SetupAttachment(RootComponent); DI[i]->RegisterComponent();
 		}
 		FRandomStream R(99173);
@@ -507,10 +508,10 @@ void AQ3LevelActor::BuildOutdoor(const FQ3Level& L)
 		}
 		for (int32 z = 17; z <= 22; z++) { Box(PATH, FVector(15 * Q3::Cell, (z + .5f) * Q3::Cell, .7f), FVector(34 * Q3::Cell, Q3::Cell * .8f, .5f)); break; }   // the trodden track between the two bases
 		Box(PATH, FVector(FW * .5f, FH * .5f, .7f), FVector(34.f * Q3::Cell, 520.f, .5f));
-		for (int32 i = 0; i < 1500; i++)                                                                              // grass tufts, clumps of tilted blades
+		for (int32 i = 0; i < 7500; i++)                                                                              // grass tufts, clumps of tilted blades
 		{
 			FVector P; if (!FreeSpot(P)) continue;
-			for (int32 b = 0; b < 5; b++)
+			for (int32 b = 0; b < 8; b++)
 			{
 				const float H = R.FRandRange(22.f, 52.f), Wd = R.FRandRange(3.f, 6.f);
 				const FVector At = P + FVector(R.FRandRange(-26.f, 26.f), R.FRandRange(-26.f, 26.f), H * .5f);
