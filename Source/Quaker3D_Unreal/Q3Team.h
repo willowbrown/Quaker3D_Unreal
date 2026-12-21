@@ -59,6 +59,7 @@ public:
 	UPROPERTY(Replicated) int32 Team = 0;
 	UPROPERTY(ReplicatedUsing = OnRep_Look) int32 Cls = 0;
 	UPROPERTY(Replicated) bool bAimUp = false; float AimUntil = 0.f, RaiseK = 0.f;
+	UPROPERTY(Replicated) bool bDuck = false; bool bHasCover = false, bPopped = true; float CoverAt = 0.f, StanceAt = 0.f, DuckK = 0.f; FVector CoverSpot = FVector::ZeroVector;     // crouching behind a crate while fighting
 	UPROPERTY(ReplicatedUsing = OnRep_Look) int32 LookSeed = 0;                // each bot has its own random face and body
 	UPROPERTY(ReplicatedUsing = OnRep_Dead) bool bDead = false;
 	UPROPERTY(Replicated) bool bHasFlag = false;
@@ -79,6 +80,7 @@ private:
 	UPROPERTY() UStaticMeshComponent* GunMesh = nullptr;
 	void BuildModel();
 	void Think(float T, float Dt);
+	bool FindCover(const FVector& Me, const FVector& Foe, FVector& Out) const;
 	FVector Goal2(float T);
 	int32 PickGun(float D) const;
 	void FireAt(const FVector& To, int32 W, float D);

@@ -139,7 +139,7 @@ AQ3Bot::AQ3Bot()
 void AQ3Bot::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
-	DOREPLIFETIME(AQ3Bot, Team); DOREPLIFETIME(AQ3Bot, Cls); DOREPLIFETIME(AQ3Bot, LookSeed); DOREPLIFETIME(AQ3Bot, bAimUp); DOREPLIFETIME(AQ3Bot, bDead); DOREPLIFETIME(AQ3Bot, bHasFlag); DOREPLIFETIME(AQ3Bot, bCloak);
+	DOREPLIFETIME(AQ3Bot, Team); DOREPLIFETIME(AQ3Bot, Cls); DOREPLIFETIME(AQ3Bot, LookSeed); DOREPLIFETIME(AQ3Bot, bAimUp); DOREPLIFETIME(AQ3Bot, bDuck); DOREPLIFETIME(AQ3Bot, bDead); DOREPLIFETIME(AQ3Bot, bHasFlag); DOREPLIFETIME(AQ3Bot, bCloak);
 }
 
 void AQ3Bot::OnRep_Look() { if (!Model) BuildModel(); }
@@ -328,6 +328,24 @@ FVector AQ3Bot::Goal2(float T)
 	return Spot;
 }
 
+// The nearest crate with room behind it, away from the enemy: stand there and the crate is between you.
+bool AQ3Bot::FindCover(const FVector& Me, const FVector& Foe, FVector& Out) const
+{
+	AQ3GameMode* GM = AQ3GameMode::Get(GetWorld()); if (!GM) return false;
+	float Best = 1400.f; bool bFound = false;
+	for (const FQ3Crate& Cr : GM->Lvl.Crates)
+	{
+		const FVector Cp(Cr.X, Cr.Y, Me.Z); if (FVector::Dist2D(Cp, Me) > Best + 300.f) continue;
+		FVector Away = Cp - Foe; Away.Z = 0.f; if (Away.SizeSquared() < 10000.f) continue; Away.Normalize();
+		FVector S = Cp + Away * (FMath::Max(Cr.SX, Cr.SY) * 55.f + 34.f + 45.f); S.Z = Me.Z;
+		const TCHAR Ch = GM->Lvl.At((int32)(S.X / Q3::Cell), (int32)(S.Y / Q3::Cell)); if (Ch != TEXT('.') && Ch != TEXT(',')) continue;
+		const float D = FVector::Dist2D(S, Me); if (D >= Best) continue;
+		if (FVector::DotProduct((Cp - Me).GetSafeNormal2D(), (Foe - Me).GetSafeNormal2D()) < -.2f && D > 400.f) continue;
+		Best = D; Out = S; bFound = true;
+	}
+	return bFound;
+}
+
 void AQ3Bot::Think(float T, float Dt)
 {
 	AQ3GameMode* GM = AQ3GameMode::Get(GetWorld());
@@ -365,14 +383,20 @@ void AQ3Bot::Think(float T, float Dt)
 	GetCharacterMovement()->MaxWalkSpeed = Speed;
 	FVector ToGoal = Goal - Me; ToGoal.Z = 0.f;
 	const bool bAtGoal = ToGoal.Size() < 130.f;
+	bool bInCover = false;
 	if (Tg && !bHasFlag && !(Q3Team::IsAttacker(Cls) && Td > 700.f) && !(Q3Team::IsSupport(Cls) && Td > Range * 1.8f))
 	{
 		FVector Flat = Tg->GetActorLocation() - Me; Flat.Z = 0.f; const FVector Fd = Flat.GetSafeNormal();
+		if (T >= CoverAt || !bHasCover) { CoverAt = T + 2.5f; bHasCover = Td > 350.f && FindCover(Me, Tg->GetActorLocation(), CoverSpot); }
+		if (bHasCover) { FVector Tc = CoverSpot - Me; Tc.Z = 0.f; if (Tc.Size() > 50.f) Move = Tc.GetSafeNormal(); else bInCover = true; }
+		else {
 		if (T >= StrafeUntil) { StrafeUntil = T + .7f + FMath::FRand() * 1.2f; StrafeDir = FMath::FRand() < .5f ? -1.f : 1.f; }
 		float Closing = FMath::Clamp((Td - Range) * .0035f, -1.f, 1.f); if (Cls == 7) Closing = 0.f;
 		Move = FVector(-Fd.Y, Fd.X, 0.f) * StrafeDir * .8f + Fd * Closing;
+		}
 	}
 	else if (!bAtGoal) Move = GM->BotPathDir(Me, Goal);
+	if (!Tg) bHasCover = false;
 
 	if (T >= CheckAt)                                                                                // stuck? shuffle sideways for a moment
 	{
@@ -392,6 +416,8 @@ void AQ3Bot::Think(float T, float Dt)
 		}
 	}
 	if (Move.SizeSquared() > .001f) AddMovementInput(Move.SizeSquared() > 1.f ? Move.GetSafeNormal() : Move, 1.f);
+	if (bInCover) { if (T >= StanceAt) { bPopped = !bPopped; if (FParse::Param(FCommandLine::Get(), TEXT("botlog"))) UE_LOG(LogTemp, Display, TEXT("Q3 COVER cls=%d popped=%d at %.0f,%.0f cover %.0f,%.0f"), Cls, (int)bPopped, Me.X, Me.Y, CoverSpot.X, CoverSpot.Y); StanceAt = T + (bPopped ? .9f + FMath::FRand() * .7f : .8f + FMath::FRand() * .7f); } bDuck = !bPopped; }      // behind a crate: duck out of sight, stand to fire a burst over it, duck again
+	else { bDuck = false; bPopped = true; StanceAt = 0.f; }
 
 	if (Cls == 8)                                                                                    // cloak: invisible while sneaking, visible when it has to shoot
 	{
@@ -405,7 +431,7 @@ void AQ3Bot::Think(float T, float Dt)
 		const FVector To = (Tg->GetActorLocation()) - Eye; const float WantYaw = FMath::RadiansToDegrees(FMath::Atan2(To.Y, To.X));
 		R.Yaw = FMath::FixedTurn(R.Yaw, WantYaw, 420.f * Dt); SetActorRotation(R);
 		const float Err = FMath::Abs(FRotator::NormalizeAxis(R.Yaw - WantYaw));
-		if (Err < 7.f && T >= NextShot && T - SawAt > .5f && !bCloak)
+		if (Err < 7.f && T >= NextShot && T - SawAt > .5f && !bCloak && !bDuck)
 		{
 			const int32 W = PickGun(Td);
 			FireAt(Tg->GetActorLocation(), W, Td);
@@ -431,6 +457,7 @@ void AQ3Bot::Tick(float Dt)
 	const float V = GetVelocity().Size2D() / 700.f; WalkT += Dt * (2.f + V * 9.f);
 	const float Sw = FMath::Sin(WalkT) * 38.f * FMath::Min(1.f, V * 1.5f);
 	if (LegL) LegL->SetRelativeRotation(FRotator(Sw, 0, 0)); if (LegR) LegR->SetRelativeRotation(FRotator(-Sw, 0, 0));
+	DuckK = FMath::FInterpConstantTo(DuckK, bDuck ? 1.f : 0.f, Dt, 5.f); Model->SetRelativeScale3D(FVector(1.f, 1.f, 1.f - .3f * DuckK)); Model->SetRelativeLocation(FVector(0, 0, -.5f * 88.f * .3f * DuckK * 1.f));
 	if (Rifle) { Q3Human::FHuman Hh; Hh.ArmL = ArmL; Hh.ArmR = ArmR; Hh.ForeL = ForeL; Hh.ForeR = ForeR; Hh.Rifle = Rifle; Hh.GripL = GripL; Hh.GripR = GripR; if (HasAuthority()) bAimUp = GetWorld()->GetTimeSeconds() < AimUntil; RaiseK = FMath::FInterpConstantTo(RaiseK, bAimUp ? 1.f : 0.f, GetWorld()->GetDeltaSeconds(), 5.f); Q3Human::PoseArms(Hh, Model, 0.f, RaiseK); }
 	if (!HasAuthority()) return;
 	if (bDead) { if (T >= RespawnAt && !GM->bMatchOver) Respawn(); return; }
