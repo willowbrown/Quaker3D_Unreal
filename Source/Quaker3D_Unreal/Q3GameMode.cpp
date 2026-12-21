@@ -423,10 +423,11 @@ void AQ3GameMode::BuildLocal()
 		Fc->SetFogInscatteringColor(FLinearColor(.05f, .06f, .09f)); Fc->SetVolumetricFog(false);
 		SkyActors.Add(Fog);
 	}
-	OpenCells.Reset();
+	OpenCells.Reset(); FieldCells.Reset();
 	for (int32 Y = 0; Y < Lvl.Size; Y++) for (int32 X = 0; X < Lvl.Size; X++)
 	{
 		if (Lvl.At(X, Y) == TEXT('.') && GameKind != 2) OpenCells.Add(Q3::CellCentre(X, Y, 55.f));
+		if (GameKind == 2 && Lvl.At(X, Y) == TEXT('.')) { const FVector C = Q3::CellCentre(X, Y, 100.f); if (FVector::Dist2D(C, FlagHome[0]) > 1800.f && FVector::Dist2D(C, FlagHome[1]) > 1800.f) FieldCells.Add(C); }
 		if (Lvl.bStairs && Lvl.UAt(X, Y) == TEXT('.')) OpenCells.Add(Q3::CellCentre(X, Y, Q3::UpZ + 55.f));
 	}
 	Dist.Reset(); FlowT = 1.f; BotFields.Reset();

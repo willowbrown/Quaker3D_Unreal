@@ -52,7 +52,7 @@ public:
 	virtual void Tick(float Dt) override;
 	virtual float TakeDamage(float Dmg, const FDamageEvent& Ev, AController* By, AActor* Causer) override;
 	void Setup(int32 InTeam, int32 InCls);
-	void Respawn();
+	void Respawn(bool bAfterDeath = false);
 	FString Label() const;
 
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;

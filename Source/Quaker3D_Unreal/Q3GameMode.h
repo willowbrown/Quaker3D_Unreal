@@ -125,7 +125,9 @@ public:
 	void ChooseClass(class AQ3Player* P, int32 Cls);
 	void ApplyClass(class AQ3Player* P);
 	void SyncBots();
-	void RespawnPlayer(class AQ3Player* P);
+	void RespawnPlayer(class AQ3Player* P, bool bAfterDeath = false);
+	FVector FieldSpawn(AActor* Who) const;                 // a random spot on the open field, far from everybody and away from both bases
+	TArray<FVector> FieldCells;
 	void OnPlayerJoined(class AQ3Player* P);
 	void OnPlayerDied(class AQ3Player* P, AActor* By);
 	void MatchTick(float Dt);

@@ -168,7 +168,7 @@ void AQ3Bot::Setup(int32 InTeam, int32 InCls)
 
 FString AQ3Bot::Label() const { return FString::Printf(TEXT("Bot %s"), Q3Team::Class(Cls).Name); }
 
-void AQ3Bot::Respawn()
+void AQ3Bot::Respawn(bool bAfterDeath)
 {
 	AQ3GameMode* GM = AQ3GameMode::Get(GetWorld());
 	const FQ3Class& C = Q3Team::Class(Cls);
@@ -179,7 +179,7 @@ void AQ3Bot::Respawn()
 	if (Model) { Model->SetRelativeRotation(FRotator::ZeroRotator); Model->SetRelativeLocation(FVector::ZeroVector); }
 	GetCharacterMovement()->SetMovementMode(MOVE_Walking);
 	GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
-	if (GM) { const FVector At = GM->TeamSpawn(Team, this); TeleportTo(At, FRotator(0, Team == 0 ? 0.f : 180.f, 0)); }
+	if (GM) { const FVector At = bAfterDeath ? GM->FieldSpawn(this) : GM->TeamSpawn(Team, this); if (bAfterDeath && FParse::Param(FCommandLine::Get(), TEXT("botlog"))) UE_LOG(LogTemp, Display, TEXT("Q3 RESPAWN team=%d at %.0f,%.0f flags %.0f,%.0f / %.0f,%.0f"), Team, At.X, At.Y, GM->FlagHome[0].X, GM->FlagHome[0].Y, GM->FlagHome[1].X, GM->FlagHome[1].Y); TeleportTo(At, FRotator(0, Team == 0 ? 0.f : 180.f, 0)); }
 	LastPos = GetActorLocation();
 }
 
@@ -488,7 +488,7 @@ void AQ3Bot::Tick(float Dt)
 	DuckK = FMath::FInterpConstantTo(DuckK, bDuck ? 1.f : 0.f, Dt, 5.f); Model->SetRelativeScale3D(FVector(1.f, 1.f, 1.f - .3f * DuckK)); Model->SetRelativeLocation(FVector(0, 0, -.5f * 88.f * .3f * DuckK * 1.f));
 	if (Rifle) { Q3Human::FHuman Hh; Hh.ArmL = ArmL; Hh.ArmR = ArmR; Hh.ForeL = ForeL; Hh.ForeR = ForeR; Hh.Rifle = Rifle; Hh.GripL = GripL; Hh.GripR = GripR; if (HasAuthority()) bAimUp = GetWorld()->GetTimeSeconds() < AimUntil; RaiseK = FMath::FInterpConstantTo(RaiseK, bAimUp ? 1.f : 0.f, GetWorld()->GetDeltaSeconds(), 5.f); Q3Human::PoseArms(Hh, Model, 0.f, RaiseK); }
 	if (!HasAuthority()) return;
-	if (bDead) { if (T >= RespawnAt && !GM->bMatchOver) Respawn(); return; }
+	if (bDead) { if (T >= RespawnAt && !GM->bMatchOver) Respawn(true); return; }
 	if (GM->bMatchOver || FParse::Param(FCommandLine::Get(), TEXT("freeze"))) return;
 	Think(T, Dt);
 }
@@ -744,6 +744,22 @@ FVector AQ3GameMode::TeamSpawn(int32 Team, AActor* Who) const
 	return Pick;
 }
 
+// A defeated soldier comes back at a random spot on the open field, far from the living, and never in a headquarters.
+FVector AQ3GameMode::FieldSpawn(AActor* Who) const
+{
+	if (FieldCells.Num() == 0) return TeamSpawn(Who ? (Who->IsA<AQ3Bot>() ? Cast<AQ3Bot>(Who)->Team : Cast<AQ3Player>(Who)->Team) : 0, Who);
+	FVector Pick = FieldCells[0]; float BestD = -1.f;
+	for (int32 i = 0; i < 14; i++)
+	{
+		const FVector C = FieldCells[FMath::RandRange(0, FieldCells.Num() - 1)]; float D = 1e9f;
+		for (TActorIterator<AQ3Bot> It(GetWorld()); It; ++It) if (*It != Who && !It->bDead) D = FMath::Min(D, FVector::DistSquared(It->GetActorLocation(), C));
+		for (TActorIterator<AQ3Player> It(GetWorld()); It; ++It) if (*It != Who && !It->bDead) D = FMath::Min(D, FVector::DistSquared(It->GetActorLocation(), C));
+		if (D > BestD) { BestD = D; Pick = C; }
+		if (D > 1200.f * 1200.f) break;
+	}
+	return Pick;
+}
+
 FVector AQ3GameMode::FreeSpawn(AActor* Who) const
 {
 	if (OpenCells.Num() == 0) return Start ? Start->GetActorLocation() : FVector(1000, 1000, 100.f);
@@ -790,13 +806,13 @@ void AQ3GameMode::SyncBots()
 	Bots.RemoveAll([](const TWeakObjectPtr<AQ3Bot>& B) { return !B.IsValid() || B->IsActorBeingDestroyed(); });
 }
 
-void AQ3GameMode::RespawnPlayer(AQ3Player* P)
+void AQ3GameMode::RespawnPlayer(AQ3Player* P, bool bAfterDeath)
 {
 	if (!P) return;
 	if (P->bHasFlag) DropFlagOf(P);
 	P->ResetForNewGame();
 	FVector At; float Yaw = 0.f;
-	if (GameKind == 2) { P->Cls = P->NextCls; ApplyClass(P); At = TeamSpawn(P->Team, P); Yaw = P->Team == 0 ? 0.f : 180.f; }
+	if (GameKind == 2) { P->Cls = P->NextCls; ApplyClass(P); At = bAfterDeath && FieldCells.Num() > 0 ? FieldSpawn(P) : TeamSpawn(P->Team, P); Yaw = FMath::FRandRange(-180.f, 180.f); }
 	else if (GameKind == 1) At = FreeSpawn(P);
 	else At = Start ? Start->GetActorLocation() : FVector(1000, 1000, 100.f);
 	P->RespawnAt = -1.f;
@@ -883,7 +899,7 @@ void AQ3GameMode::MatchTick(float Dt)
 	const float Now = (float)FPlatformTime::Seconds();
 	TArray<AQ3Player*> Players; for (TActorIterator<AQ3Player> It(GetWorld()); It; ++It) Players.Add(*It);
 	// players that are waiting to come back
-	for (AQ3Player* P : Players) if (P->bDead && P->RespawnAt > 0.f && Now >= P->RespawnAt && !bMatchOver) RespawnPlayer(P);
+	for (AQ3Player* P : Players) if (P->bDead && P->RespawnAt > 0.f && Now >= P->RespawnAt && !bMatchOver) RespawnPlayer(P, true);
 	if (GameKind == 0 && IsNetGame() && Players.Num() > 0 && !bMatchOver)                              // co-op: everybody dead = start the level again
 	{
 		bool AnyAlive = false; for (AQ3Player* P : Players) if (!P->bDead) AnyAlive = true;
