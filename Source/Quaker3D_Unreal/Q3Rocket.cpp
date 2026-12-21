@@ -49,6 +49,15 @@ void AQ3Rocket::Tick(float Dt)
 		if (!bFlash) { bFlash = true; Q3Fx::LocalMuzzle(GetWorld(), GetActorLocation(), Fw, 3); }
 		TrailAge += Dt; TrailT -= Dt; if (TrailT <= 0.f && TrailAge > .12f) { TrailT = .022f; Q3Fx::LocalSmoke(GetWorld(), GetActorLocation() - Fw * 52.f, -Fw * 40.f, 11.f, 1.0f); if (FMath::FRand() < .5f) Q3Fx::LocalSparks(GetWorld(), GetActorLocation() - Fw * 55.f, -Fw, 1, false, FLinearColor(1.f, .5f, .1f)); }
 	}
+	if (bVisual)
+	{
+		const FVector A = GetActorLocation(), B = A + Vel * Dt;
+		if (FVector::DotProduct(VisEnd - B, Vel) <= 0.f)
+		{
+			const FQ3Weapon& W = Q3Weapons::Get(Weapon); Q3Sfx::LocalPlay(GetWorld(), Q3Sfx::Explosion, VisEnd, 1.f); Q3Fx::Blast(GetWorld(), VisEnd, W.Splash * 100.f * .6f, W.Color, .45f); Destroy(); return;
+		}
+		SetActorLocation(B); return;
+	}
 	if (!HasAuthority()) return;
 	Life -= Dt;
 	const FVector A = GetActorLocation(), B = A + Vel * Dt;

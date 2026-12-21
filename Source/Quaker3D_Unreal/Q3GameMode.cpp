@@ -792,8 +792,8 @@ void AQ3GameMode::DropTick(float Dt)
 	if (Drops.Num() >= 10) return;
 	bool bLow = false;
 	for (TActorIterator<AQ3Player> It(GetWorld()); It; ++It) if (!It->bDead && It->Health < 60.f) bLow = true;
-	const float Roll = FMath::FRand(), HealthShare = bLow ? .55f : .35f;
-	TCHAR Code = Roll < HealthShare ? TEXT('H') : Roll < HealthShare + .17f ? (TCHAR)(TEXT('a') + FMath::Min(FMath::RandRange(0, 5), FMath::RandRange(0, 5))) : TEXT('A');
+	const float Roll = FMath::FRand(), HealthShare = bLow ? .45f : .28f;
+	TCHAR Code = Roll < HealthShare ? TEXT('H') : Roll < HealthShare + .34f ? (TCHAR)(TEXT('a') + FMath::Min(FMath::RandRange(0, 5), FMath::RandRange(0, 5))) : TEXT('A');
 	for (int32 Try = 0; Try < 25; Try++)
 	{
 		const FVector C = OpenCells[FMath::RandRange(0, OpenCells.Num() - 1)];

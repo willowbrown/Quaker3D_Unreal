@@ -5,6 +5,7 @@
 #include "Q3Pickup.h"
 #include "Q3Enemy.h"
 #include "Q3Level.h"
+#include "Q3Rocket.h"
 #include "Q3NetRandom.h"
 #include "Q3Look.h"
 #include "Q3Common.h"
@@ -45,7 +46,7 @@ void AQ3GameMode::StartUnityClient()
 	if (ULink->Mode == 2)
 	{
 		LoadOutdoor();                                                                              // the same field the Unity host built (its crates come from .NET's random numbers, see Q3NetRandom.h)
-		for (TActorIterator<AQ3Pickup> It(GetWorld()); It; ++It) It->Destroy();                      // the host owns the pickups
+		UnityFieldPickups();                                                                        // the host owns the pickups: rebuild them as puppets in its order
 		ULoadedLevel = 24;
 	}
 	else UnityLoadDungeon(ULink->Level);
@@ -97,7 +98,13 @@ void AQ3GameMode::UnityTick(float Dt)
 	for (const FUShot& S : L.Shots)
 	{
 		const FQ3Weapon& W = Q3Weapons::Get(S.Weapon); const FVector A = UGround(S.From), B = UGround(S.To);
-		Q3Fx::LocalTracer(GetWorld(), A, B, W.Color, W.Kind == 2, S.Weapon);
+		if (W.Kind == 1 && FVector::DistSquared(A, B) > 200.f * 200.f)                                   // the host fires rockets as instant shots: draw the missile flying there, with its smoke trail
+		{
+			FActorSpawnParameters RP; RP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+			const FVector Dir = (B - A).GetSafeNormal();
+			if (AQ3Rocket* Rk = GetWorld()->SpawnActor<AQ3Rocket>(A + Dir * 60.f, Dir.Rotation(), RP)) { Rk->Weapon = S.Weapon; Rk->Vel = Dir * 4500.f; Rk->bVisual = true; Rk->VisEnd = B; }
+		}
+		else Q3Fx::LocalTracer(GetWorld(), A, B, W.Color, W.Kind == 2, S.Weapon);
 		if (S.bHit) Q3Fx::LocalBlood(GetWorld(), B, (A - B).GetSafeNormal(), 5, 260.f);
 		if (S.Who != L.LocalId) { Q3Sfx::LocalPlay(GetWorld(), Q3Sfx::ForWeapon(S.Weapon), A, .8f); if (TWeakObjectPtr<AQ3Bot>* E = Puppets.Find(S.Who)) if (E->IsValid()) (*E)->AimUntil = (float)Now + 2.5f; }
 	}
@@ -296,4 +303,28 @@ void AQ3GameMode::JoinAny(const FString& Address)
 	JoinUnity(Address);
 	if (ULink.IsValid() && ULink->State == FQ3UnityLink::EState::Connecting) { bUFallback = true; UFallbackAt = FPlatformTime::Seconds() + 2.5; UFallbackAddr = Address; UnityStatus = TEXT("Connecting ..."); }
 	else JoinGame(Address);
+}
+
+void AQ3GameMode::UnityFieldPickups()
+{
+	for (TActorIterator<AQ3Pickup> It(GetWorld()); It; ++It) It->Destroy();
+	UEnemies.Reset(); UPickups.Reset(); UOpen.Reset(); UPoolCode.Reset();
+	FActorSpawnParameters SP; SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	for (int32 Y = 0; Y < Lvl.Size; Y++) for (int32 X = 0; X < Lvl.Size; X++)                       // Unity's Open Field only has health and ammo lying around
+	{
+		const TCHAR C = Lvl.At(X, Y);
+		if (C != TEXT('H') && C != TEXT('A')) continue;
+		if (AQ3Pickup* P = GetWorld()->SpawnActor<AQ3Pickup>(Q3::CellCentre(X, Y, 55.f), FRotator::ZeroRotator, SP)) { P->Init(C); P->bPuppet = true; UPickups.Add(P); }
+	}
+	ULevelPickups = UPickups.Num();
+	for (int32 Y = 0; Y < Lvl.Size; Y++) for (int32 X = 0; X < Lvl.Size; X++)
+	{
+		const TCHAR C = Lvl.At(X, Y);
+		if (C == TEXT('.') || (C >= TEXT('a') && C <= TEXT('f')) || (C >= TEXT('1') && C <= TEXT('9'))) UOpen.Add(Q3::CellCentre(X, Y, 55.f));   // Unreal-only items stand where Unity has plain floor
+	}
+	for (int32 k = 0; k < 5; k++) UPoolCode.Add(TEXT('H'));
+	for (int32 k = 0; k < 5; k++) UPoolCode.Add(TEXT('A'));
+	for (int32 t = 0; t < 6; t++) UPoolCode.Add((TCHAR)(TEXT('a') + t));
+	for (int32 k = 0; k < UPoolCode.Num(); k++) UPickups.Add(nullptr);
+	UE_LOG(LogTemp, Display, TEXT("Q3 UNITY field pickups=%d open=%d"), ULevelPickups, UOpen.Num());
 }

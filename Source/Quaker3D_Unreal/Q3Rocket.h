@@ -12,6 +12,7 @@ public:
 	AQ3Rocket();
 	virtual void Tick(float Dt) override;
 	TWeakObjectPtr<AActor> Shooter; FVector Vel; int32 Weapon = 3; float RadMul = 1.f, DmgMul = 1.f;
+	bool bVisual = false; FVector VisEnd = FVector::ZeroVector;                                  // a missile only drawn for a shot the Unity host fired: flies to VisEnd, blows up, hurts nobody
 private:
 	UPROPERTY() UStaticMeshComponent* Mesh;
 	float Life = 6.f, TrailT = 0.f, TrailAge = 0.f; bool bModel = false, bFlash = false;
