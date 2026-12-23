@@ -590,9 +590,9 @@ void AQ3GameMode::Tick(float Dt)
 		if (LocalP && FParse::Param(FCommandLine::Get(), TEXT("savetest")))
 		{
 			const float Ts = GetWorld()->GetTimeSeconds();
-			if (St == 0 && Ts > 3.f) { St = 1; P0 = LocalP->GetActorLocation(); SaveGame(); LocalP->Health = 33.f; UE_LOG(LogTemp, Display, TEXT("Q3 SAVETEST saved at %s alive=%d"), *P0.ToString(), Alive); }
+			if (St == 0 && Ts > 3.f) { St = 1; P0 = LocalP->GetActorLocation(); LocalP->bHasKey = true; for (TActorIterator<AQ3SecretWall> It(GetWorld()); It; ++It) { It->Crack(999.f); break; } SaveGame(); LocalP->bHasKey = false; LocalP->Health = 33.f; UE_LOG(LogTemp, Display, TEXT("Q3 SAVETEST saved at %s alive=%d"), *P0.ToString(), Alive); }
 			else if (St == 1 && Ts > 4.f) { St = 2; LocalP->SetActorLocation(P0 + FVector(0, 0, 3000.f)); }
-			else if (St == 2 && Ts > 5.f) { St = 3; const bool Ok = LoadGame(); AQ3Player* NP = Cast<AQ3Player>(UGameplayStatics::GetPlayerPawn(this, 0)); UE_LOG(LogTemp, Display, TEXT("Q3 SAVETEST load=%d dist=%.0f hp=%.0f alive=%d"), Ok, NP ? FVector::Dist(NP->GetActorLocation(), P0) : -1.f, NP ? NP->Health : -1.f, Alive); }
+			else if (St == 2 && Ts > 5.f) { St = 3; const bool Ok = LoadGame(); int32 NW = 0; for (TActorIterator<AQ3SecretWall> It(GetWorld()); It; ++It) NW++; if (AQ3Player* KP = Cast<AQ3Player>(UGameplayStatics::GetPlayerPawn(this, 0))) UE_LOG(LogTemp, Display, TEXT("Q3 SAVETEST key=%d secrets=%d/%d walls=%d"), KP->bHasKey ? 1 : 0, SecretsFound, SecretsTotal, NW); AQ3Player* NP = Cast<AQ3Player>(UGameplayStatics::GetPlayerPawn(this, 0)); UE_LOG(LogTemp, Display, TEXT("Q3 SAVETEST load=%d dist=%.0f hp=%.0f alive=%d"), Ok, NP ? FVector::Dist(NP->GetActorLocation(), P0) : -1.f, NP ? NP->Health : -1.f, Alive); }
 		}
 		if (IsServer() && GameKind == 1 && FParse::Param(FCommandLine::Get(), TEXT("pvptest")))                // test: put the second player 150 cm in front of the first, who faces him
 		{
@@ -831,7 +831,7 @@ void AQ3GameMode::SaveGame()
 {
 	if (IsNetGame()) return;
 	AQ3Player* Pl = Cast<AQ3Player>(UGameplayStatics::GetPlayerPawn(this, 0));
-	if (!Pl || Pl->bDead) { SaveMsg = TEXT("You can't save right now"); SaveMsgUntil = FPlatformTime::Seconds() + 2.5; return; }
+	if (!Pl || Pl->bDead || GameKind != 0 || bTeam) { SaveMsg = TEXT("You can't save right now"); SaveMsgUntil = FPlatformTime::Seconds() + 2.5; return; }
 	UQ3SaveGame* D = Cast<UQ3SaveGame>(UGameplayStatics::CreateSaveGameObject(UQ3SaveGame::StaticClass()));
 	D->Level = LevelIndex; D->Difficulty = Difficulty; D->Cur = Pl->Cur; D->Kills = Kills; D->ArmorTier = Pl->ArmorTier;
 	D->LevelName = Q3Levels::Names[LevelIndex]; D->Stamp = FDateTime::Now().ToString(TEXT("%d %b %Y, %H:%M"));
@@ -841,6 +841,14 @@ void AQ3GameMode::SaveGame()
 	for (const TWeakObjectPtr<AQ3Enemy>& E : LevelEnemies) { FQ3EnemySave S; if (E.IsValid()) { S.bDead = E->bDead; S.Health = E->Health; S.Pos = E->GetActorLocation(); } else S.bDead = true; D->Enemies.Add(S); }
 	for (const TWeakObjectPtr<AQ3Pickup>& P : LevelPickups) D->PickupTaken.Add(!P.IsValid());
 	D->Seen0 = Seen[0]; D->Seen1 = Seen[1];
+	D->bHasKey = Pl->bHasKey; D->SecretsFound = SecretsFound; D->LevelClock = LevelClock;
+	for (const FIntPoint& C : Lvl.SecretWalls)                                  // a wall that is no longer there has been broken open
+	{
+		bool bThere = false; for (TActorIterator<AQ3SecretWall> It(GetWorld()); It; ++It) if (FVector::Dist2D(It->GetActorLocation(), Q3::CellCentre(C.X, C.Y)) < Q3::Cell * .5f) bThere = true;
+		if (!bThere) D->OpenedSecrets.Add(C);
+	}
+	for (const FIntPoint& C : Lvl.DoorCells)
+		for (TActorIterator<AQ3LockedDoor> It(GetWorld()); It; ++It) if (It->bOpen && FVector::Dist2D(It->GetActorLocation(), Q3::CellCentre(C.X, C.Y)) < Q3::Cell * .5f) D->OpenedDoors.Add(C);
 	const bool bOk = UGameplayStatics::SaveGameToSlot(D, GSlot, 0);
 	SaveMsg = bOk ? FString::Printf(TEXT("Game saved  -  %s"), *D->LevelName) : TEXT("Could not save the game");
 	SaveMsgUntil = FPlatformTime::Seconds() + 2.5;
@@ -858,6 +866,7 @@ bool AQ3GameMode::LoadGame()
 	{
 		Pl->Health = D->Health; Pl->Armor = D->Armor; Pl->ArmorTier = D->ArmorTier; Pl->Cur = FMath::Clamp(D->Cur, 0, 9);
 		for (int32 i = 0; i < 10 && i < D->Has.Num() && i < D->Ammo.Num(); i++) { Pl->bHas[i] = D->Has[i]; Pl->Ammo[i] = D->Ammo[i]; }
+		Pl->bHasKey = D->bHasKey;
 		Pl->TeleportTo(D->Pos, FRotator::ZeroRotator);
 		Pl->ClientRespawned(FRotator(D->Pitch, D->Yaw, 0.f));
 	}
@@ -868,6 +877,11 @@ bool AQ3GameMode::LoadGame()
 		else { E->Health = D->Enemies[i].Health; E->SetActorLocation(D->Enemies[i].Pos); }
 	}
 	for (int32 i = 0; i < LevelPickups.Num() && i < D->PickupTaken.Num(); i++) if (D->PickupTaken[i] && LevelPickups[i].IsValid()) LevelPickups[i]->Destroy();
+	for (const FIntPoint& C : D->OpenedSecrets)
+		for (TActorIterator<AQ3SecretWall> It(GetWorld()); It; ++It) if (FVector::Dist2D(It->GetActorLocation(), Q3::CellCentre(C.X, C.Y)) < Q3::Cell * .5f) It->Destroy();
+	for (const FIntPoint& C : D->OpenedDoors)
+		for (TActorIterator<AQ3LockedDoor> It(GetWorld()); It; ++It) if (FVector::Dist2D(It->GetActorLocation(), Q3::CellCentre(C.X, C.Y)) < Q3::Cell * .5f) { It->bOpen = true; It->OnRep_Open(); }
+	SecretsFound = D->SecretsFound; LevelClock = D->LevelClock;
 	if (D->Seen0.Num() == Seen[0].Num()) Seen[0] = D->Seen0;
 	if (D->Seen1.Num() == Seen[1].Num()) Seen[1] = D->Seen1;
 	Kills = D->Kills;

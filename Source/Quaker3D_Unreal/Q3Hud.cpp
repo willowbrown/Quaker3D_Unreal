@@ -125,6 +125,7 @@ void AQ3Hud::DrawMenu(AQ3GameMode* GM, APlayerController* PC)
 		Gradient(W * .5f - 300.f * Sc, H * .06f + 112.f * Sc, 600.f * Sc, 3.f * Sc, FLinearColor(.95f, .55f, .1f, 0.f), FLinearColor(.95f, .55f, .1f, 1.f));
 		CentredText(TEXT("Unreal Engine edition"), H * .06f + 120.f * Sc, FLinearColor(.8f, .8f, .8f), Med, Sc);
 		if (Button(TEXT("New Game"), BX, Next(), BW, BH)) GM->StartGame(0);
+		if (GM->HasSave() && !GM->IsNetGame() && Button(TEXT("Load Game"), BX, Next(), BW, BH)) { if (GM->LoadGame()) GM->CloseMenu(); }
 		if (Button(TEXT("Team Battle  -  Open Field"), BX, Next(), BW, BH)) GM->OpenMenu(EQ3Menu::Class);
 		if (Button(TEXT("Multiplayer  -  LAN or IP"), BX, Next(), BW, BH)) { GM->OpenMenu(EQ3Menu::Multi); GM->LanSearch(); }
 		if (Button(TEXT("Level Select"), BX, Next(), BW, BH)) GM->OpenMenu(EQ3Menu::Levels);
@@ -142,6 +143,8 @@ void AQ3Hud::DrawMenu(AQ3GameMode* GM, APlayerController* PC)
 		if (Button(TEXT("Resume"), BX, Next(), BW, BH)) GM->CloseMenu();
 		if (GM->IsServer() && Button(GM->GameKind == 2 ? TEXT("Restart Match") : TEXT("Restart Level"), BX, Next(), BW, BH)) { if (GM->GameKind == 2) GM->StartTeam(1); else { GM->RestartLevel(); GM->CloseMenu(); } }
 		if (GM->bTeam && Button(TEXT("Change Class"), BX, Next(), BW, BH)) GM->OpenMenu(EQ3Menu::Class);
+		if (!GM->IsNetGame() && GM->GameKind == 0 && !GM->bTeam && Button(TEXT("Save Game  (F5)"), BX, Next(), BW, BH)) { GM->SaveGame(); GM->CloseMenu(); }
+		if (!GM->IsNetGame() && GM->HasSave() && Button(TEXT("Load Game  (F9)"), BX, Next(), BW, BH)) { if (GM->LoadGame()) GM->CloseMenu(); }
 		if (!GM->IsNetGame() && Button(TEXT("Level Select"), BX, Next(), BW, BH)) GM->OpenMenu(EQ3Menu::Levels);
 		if (Button(TEXT("Options"), BX, Next(), BW, BH)) GM->OpenMenu(EQ3Menu::Options);
 		if (Button(GM->IsNetGame() ? TEXT("Leave Game") : TEXT("Main Menu"), BX, Next(), BW, BH)) { if (GM->IsNetGame()) GM->LeaveGame(); else { GM->LoadLevel(0, true); GM->OpenMenu(EQ3Menu::Main); } }
@@ -269,6 +272,7 @@ void AQ3Hud::DrawMenu(AQ3GameMode* GM, APlayerController* PC)
 		}
 		else CentredText(GM->OverText, H * .12f, FLinearColor(1.f, .85f, .4f), Big, 2.2f * Sc);
 		Y = H * .5f;
+		if (!GM->IsNetGame() && GM->GameKind == 0 && GM->HasSave() && Button(TEXT("Load Game"), BX, Next(), BW, BH)) { if (GM->LoadGame()) GM->CloseMenu(); }
 		if (GM->IsServer()) { if (Button(TEXT("Play Again"), BX, Next(), BW, BH)) { if (GM->GameKind == 2) GM->StartTeam(1); else GM->RestartLevel(); GM->CloseMenu(); } }
 		else CentredText(TEXT("Waiting for the host to start the next round"), Y, FLinearColor(.75f, .75f, .75f), Med, .9f * Sc);
 		if (Button(GM->IsNetGame() ? TEXT("Leave Game") : TEXT("Main Menu"), BX, Next(), BW, BH)) { if (GM->IsNetGame()) GM->LeaveGame(); else { GM->LoadLevel(0, true); GM->OpenMenu(EQ3Menu::Main); } }

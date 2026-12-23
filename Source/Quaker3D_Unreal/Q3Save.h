@@ -30,4 +30,9 @@ public:
 	UPROPERTY() TArray<bool> PickupTaken;
 	UPROPERTY() TArray<bool> Seen0;
 	UPROPERTY() TArray<bool> Seen1;
+	UPROPERTY() bool bHasKey = false;
+	UPROPERTY() TArray<FIntPoint> OpenedSecrets;       // cracked walls already broken open
+	UPROPERTY() TArray<FIntPoint> OpenedDoors;
+	UPROPERTY() int32 SecretsFound = 0;
+	UPROPERTY() float LevelClock = 0.f;
 };
