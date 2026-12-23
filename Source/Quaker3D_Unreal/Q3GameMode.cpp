@@ -125,7 +125,12 @@ void AQ3LevelActor::Build(const FQ3Level& L)
 			{
 				bool Edge = false;
 				for (int32 dy = -1; dy <= 1 && !Edge; dy++) for (int32 dx = -1; dx <= 1; dx++) if (!L.Solid(X + dx, Y + dy)) { Edge = true; break; }
-				if (Edge && !L.IsSecret(X, Y) && !L.IsDoor(X, Y)) Walls->AddInstance(FTransform(FRotator::ZeroRotator, C + FVector(0, 0, WallTopLow * .5f), FVector(K, K, WallTopLow / 100.f)));
+				if (L.IsSecret(X, Y) || L.IsDoor(X, Y))     // the doorway behind a cracked wall or vault door needs its own floor and ceiling
+				{
+					Slab(Floors, C + FVector(0, 0, -10.f));
+					Slab(Ceils, C + FVector(0, 0, Q3::WallH + 10.f));
+				}
+				else if (Edge) Walls->AddInstance(FTransform(FRotator::ZeroRotator, C + FVector(0, 0, WallTopLow * .5f), FVector(K, K, WallTopLow / 100.f)));
 			}
 			if (!L.bStairs) continue;
 			// ---- upper floor
@@ -140,7 +145,7 @@ void AQ3LevelActor::Build(const FQ3Level& L)
 			{
 				bool Edge = false;
 				for (int32 dy = -1; dy <= 1 && !Edge; dy++) for (int32 dx = -1; dx <= 1; dx++) if (L.UAt(X + dx, Y + dy) != TEXT('#')) { Edge = true; break; }
-				if (Edge && !L.IsSecret(X, Y) && !L.IsDoor(X, Y)) Walls->AddInstance(FTransform(FRotator::ZeroRotator, C + FVector(0, 0, Q3::UpZ + (Q3::UpTop - Q3::UpZ) * .5f), FVector(K, K, (Q3::UpTop - Q3::UpZ) / 100.f)));
+				if (Edge) Walls->AddInstance(FTransform(FRotator::ZeroRotator, C + FVector(0, 0, Q3::UpZ + (Q3::UpTop - Q3::UpZ) * .5f), FVector(K, K, (Q3::UpTop - Q3::UpZ) / 100.f)));
 			}
 		}
 	for (const FQ3Link& Lk : L.Links) BuildLink(Lk);
@@ -212,8 +217,10 @@ void AQ3LevelActor::Build(const FQ3Level& L)
 		for (int32 Y = 0; Y < L.Size; Y++)
 			for (int32 X = 0; X < L.Size; X++)
 			{
-				if (L.Walkable(X, Y) && !L.Solid(X, Y)) FloorAndCeiling(X, Y, 0.f);
-				else if (L.Solid(X, Y)) for (int32 k = 0; k < 4; k++) if (L.Walkable(X + DX4[k], Y + DY4[k]) && !L.Solid(X + DX4[k], Y + DY4[k])) Face(X, Y, 0.f, DX4[k], DY4[k]);
+				// a cracked wall or vault door cell is floor once opened, so no brickwork is hung on it (it would be left floating in the doorway)
+				auto Open = [&](int32 Ox, int32 Oy) { return (L.Walkable(Ox, Oy) && !L.Solid(Ox, Oy)) || L.IsSecret(Ox, Oy) || L.IsDoor(Ox, Oy); };
+				if (Open(X, Y)) FloorAndCeiling(X, Y, 0.f);
+				else if (L.Solid(X, Y)) for (int32 k = 0; k < 4; k++) if (Open(X + DX4[k], Y + DY4[k])) Face(X, Y, 0.f, DX4[k], DY4[k]);
 				if (!L.bStairs) continue;
 				if (L.UWalkable(X, Y)) FloorAndCeiling(X, Y, Q3::UpZ);
 				else if (L.UAt(X, Y) == TEXT('#')) for (int32 k = 0; k < 4; k++) if (L.UWalkable(X + DX4[k], Y + DY4[k])) Face(X, Y, Q3::UpZ, DX4[k], DY4[k]);
