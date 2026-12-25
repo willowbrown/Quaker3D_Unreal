@@ -103,8 +103,8 @@ void UQ3SoldierMesh::Animate(float Now)
 	UAnimSequence* Want = Squash < .92f ? Crouch : Speed > 330.f ? Run : Speed > 40.f ? Walk : Idle;
 	if (Want != Playing) { Playing = Want; AnimTime = 0.f; }
 	if (!Want || Want->GetPlayLength() <= 0.f) return;
-	const float Rate = Want == Walk ? FMath::Clamp(Speed / 140.f, .6f, 2.f) : Want == Run ? FMath::Clamp(Speed / 380.f, .7f, 1.8f) : 1.f;
-	AnimTime = FMath::Fmod(AnimTime + Dt * Rate, Want->GetPlayLength());
+	const float Pace = Want == Walk ? FMath::Clamp(Speed / 140.f, .6f, 2.f) : Want == Run ? FMath::Clamp(Speed / 380.f, .7f, 1.8f) : 1.f;
+	AnimTime = FMath::Fmod(AnimTime + Dt * Pace, Want->GetPlayLength());
 	Sample(Want, AnimTime);
 
 	// undo the body squash used for the block soldier (the crouch animation does the ducking), then stand the boots on the floor under the hips
