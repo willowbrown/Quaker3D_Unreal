@@ -2,6 +2,8 @@
 // A detailed soldier built from primitives (Unity-style axes: X right, Y up, Z forward, metres). Used for bots and for the other players you see in multiplayer.
 #include "Q3Look.h"
 #include "Q3Common.h"
+#include "Q3Soldier.h"
+#include "Engine/World.h"
 
 namespace Q3Human
 {
@@ -173,7 +175,16 @@ namespace Q3Human
 		return H;
 	}
 
-	// Two-bone arm: the upper arm (29 cm) and forearm (31 cm to the palm) reach for a grip on the rifle, elbow down and out. World space, so the body can be tilted and scaled.
+	// Team Battle: swap the block body for an avatar soldier, keeping the rifle.
+	inline void UseSoldier(AActor* O, USceneComponent* Model, const FHuman& H, const FQ3Look& L, const FLinearColor& TC, TArray<UStaticMeshComponent*>* Parts)
+	{
+		if (!H.Rifle || !UQ3SoldierMesh::Attach(O, Model, L.Female != 0, GetTypeHash(L.ToStr()), TC)) return;
+		TArray<USceneComponent*> Kids; Model->GetChildrenComponents(true, Kids);
+		for (USceneComponent* K : Kids)
+			if (UStaticMeshComponent* M = Cast<UStaticMeshComponent>(K)) if (!M->IsAttachedTo(H.Rifle)) { if (Parts) Parts->Remove(M); M->DestroyComponent(); }
+	}
+
+	// Two-bone arm:the upper arm (29 cm) and forearm (31 cm to the palm) reach for a grip on the rifle, elbow down and out. World space, so the body can be tilted and scaled.
 	inline void Reach(USceneComponent* Sh, USceneComponent* Fore, USceneComponent* Tgt, float Side, const FTransform& ModelT)
 	{
 		const float A = 29.f, Bn = 31.f;
@@ -188,9 +199,13 @@ namespace Q3Human
 	inline void PoseArms(const FHuman& H, USceneComponent* Model, float AimPitch, float Raise = 1.f)
 	{
 		if (!H.Rifle || !Model) return;
-		H.Rifle->SetRelativeLocation(FMath::Lerp(Q3::U2V(.13f, .36f, .24f), Q3::U2V(.05f, .6f, .26f), Raise));            // low ready, then the stock at the shoulder with the sights at eye level
+		UQ3SoldierMesh* Soldier = UQ3SoldierMesh::Find(Model);
+		if (Soldier) Soldier->Animate(Model->GetWorld()->GetTimeSeconds());
+		const float Lift = Soldier ? (Model->GetRelativeScale3D().Z < .92f ? -14.f : 8.f) : 0.f;                              // the avatars' shoulders sit a little higher than the block soldier's
+		H.Rifle->SetRelativeLocation(FMath::Lerp(Q3::U2V(.13f, .36f, .24f), Q3::U2V(.05f, .6f, .26f), Raise) + FVector(0, 0, Lift));            // low ready, then the stock at the shoulder with the sights at eye level
 		H.Rifle->SetRelativeRotation(FRotator(FMath::Lerp(-32.f, AimPitch, Raise), 0, 0));
 		const FTransform T = Model->GetComponentTransform();
+		if (Soldier) { Soldier->Hold(H.GripL, H.GripR, T); return; }
 		Reach(H.ArmL, H.ForeL, H.GripL, -1.f, T); Reach(H.ArmR, H.ForeR, H.GripR, 1.f, T);
 	}
 }

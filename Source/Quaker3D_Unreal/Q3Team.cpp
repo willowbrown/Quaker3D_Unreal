@@ -156,7 +156,9 @@ void AQ3Bot::BuildModel()
 {
 	const FLinearColor TC = Q3Team::Color(Team), CC = Q3Team::Class(Cls).Color;
 	Model = Q3::Pivot(this, GetCapsuleComponent(), 0, 0, 0);
-	const Q3Human::FHuman H = Q3Human::Build(this, Model, TC, CC, Cls, PupLook.IsEmpty() ? FQ3Look::Random(LookSeed) : FQ3Look::Parse(PupLook), Cls == 1 || Cls == 4 || Cls == 5, &Parts);
+	const FQ3Look Lk = PupLook.IsEmpty() ? FQ3Look::Random(LookSeed) : FQ3Look::Parse(PupLook);
+	const Q3Human::FHuman H = Q3Human::Build(this, Model, TC, CC, Cls, Lk, Cls == 1 || Cls == 4 || Cls == 5, &Parts);
+	Q3Human::UseSoldier(this, Model, H, Lk, TC, &Parts);
 	LegL = H.LegL; LegR = H.LegR; ArmL = H.ArmL; ArmR = H.ArmR; GunMesh = H.Gun; ForeL = H.ForeL; ForeR = H.ForeR; Rifle = H.Rifle; GripL = H.GripL; GripR = H.GripR;
 }
 

@@ -126,6 +126,7 @@ void AQ3Player::BuildBody()
 	Body = Q3::Pivot(this, GetCapsuleComponent(), 0, 0, 0);
 	const FQ3Look Lk = LookStr.IsEmpty() ? FQ3Look::Random(Pid * 7 + 3) : FQ3Look::Parse(LookStr);
 	const Q3Human::FHuman H = Q3Human::Build(this, Body, TC, CC, Cls, Lk, bT && (Cls == 1 || Cls == 4 || Cls == 5), nullptr);
+	if (bT) Q3Human::UseSoldier(this, Body, H, Lk, TC, nullptr);
 	BodyLegL = H.LegL; BodyLegR = H.LegR; BodyArmL = H.ArmL; BodyArmR = H.ArmR; BodyForeL = H.ForeL; BodyForeR = H.ForeR; BodyRifle = H.Rifle; BodyGripL = H.GripL; BodyGripR = H.GripR;
 	BodyKey = BodyKeyOf(bT, Team, Cls, Pid, LookStr);
 }
