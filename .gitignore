@@ -10,3 +10,6 @@ Build/*
 !Build/Windows/
 Build/Windows/*
 !Build/Windows/Application.ico
+
+# Cloudflare tool cache (holds account details)
+.wrangler/

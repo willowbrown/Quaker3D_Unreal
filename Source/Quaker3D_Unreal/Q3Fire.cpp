@@ -63,7 +63,7 @@ namespace
 AQ3Fire::AQ3Fire()
 {
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Pm(TEXT("/Engine/EngineMaterials/Widget3DPassThrough_Translucent.Widget3DPassThrough_Translucent"));      // a hard reference, so it is cooked
-	if (Pm.Succeeded()) GFirePass = Pm.Object;
+	if (Pm.Succeeded()) { GFirePass = Pm.Object; GFirePass->AddToRoot(); }
 	PrimaryActorTick.bCanEverTick = true;
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 	Lt = CreateDefaultSubobject<UPointLightComponent>(TEXT("Light"));
@@ -79,7 +79,7 @@ AQ3Fire::FPuff* AQ3Fire::Take(int32 Layer)
 	TArray<FPuff>& P = Pool[Layer];
 	if (P.Num() < FirePool[Layer] && GFirePass && GFirePuff)                                                  // pools grow on demand, so far-away fires cost nothing
 	{
-		static UStaticMesh* Plane = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane"));
+		static UStaticMesh* Plane = []{ UStaticMesh* S = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane")); if (S) S->AddToRoot(); return S; }();   // rooted: joining a server changes the map
 		if (!Plane) return nullptr;
 		FPuff F; F.Layer = Layer;
 		F.C = NewObject<UStaticMeshComponent>(this);

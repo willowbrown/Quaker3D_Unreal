@@ -45,7 +45,13 @@ void AQ3Enemy::DeathLook()
 	GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	GetCharacterMovement()->DisableMovement();
 	Flash(false);
-	for (UStaticMeshComponent* S : Parts) if (S && FMath::FRand() < .45f) S->SetVisibility(false);        // some parts flew off as gibs
+	// the body melts away and leaves a bubbling puddle on the floor below it (this runs on every machine)
+	SetActorHiddenInGame(true);
+	FHitResult H; FCollisionQueryParams Q(SCENE_QUERY_STAT(Q3Puddle), false, this);
+	for (TActorIterator<APawn> It(GetWorld()); It; ++It) Q.AddIgnoredActor(*It);           // the floor, not the head of whoever stands below
+	if (GetNetMode() != NM_DedicatedServer && GetWorld()->LineTraceSingleByChannel(H, GetActorLocation(), GetActorLocation() - FVector(0, 0, 1500.f), ECC_WorldStatic, Q))
+		if (AQ3Puddle* Pool = GetWorld()->SpawnActor<AQ3Puddle>(H.ImpactPoint, FRotator::ZeroRotator))
+			Pool->Init(bBoss ? 190.f : 80.f, FMath::Lerp(FLinearColor(.22f, .004f, .004f), GibColor, .2f));
 }
 
 // ------------------------------------------------------------------ the models (Unity units: 1 = 100 cm, model-local)
@@ -540,7 +546,6 @@ void AQ3Enemy::Die()
 	DeathLook();
 	Q3Sfx::Play(GetWorld(), Type == EQ3Type::Hound ? Q3Sfx::Snarl : Type == EQ3Type::Floater ? Q3Sfx::Screech : Q3Sfx::Death, GetActorLocation(), bBoss ? 1.f : .8f);
 	if (bBoss || Type == EQ3Type::Grunt) Q3Sfx::Play(GetWorld(), Q3Sfx::Growl, GetActorLocation(), bBoss ? .9f : .45f);
-	Q3Fx::Gibs(GetWorld(), GetActorLocation(), GibColor, bBoss ? Sc * 1.2f : 1.f);
 	GCorpses.RemoveAll([](const TWeakObjectPtr<AQ3Enemy>& E) { return !E.IsValid(); });
 	GCorpses.Add(this);
 	while (GCorpses.Num() > 36) { if (GCorpses[0].IsValid()) GCorpses[0]->Destroy(); GCorpses.RemoveAt(0); }

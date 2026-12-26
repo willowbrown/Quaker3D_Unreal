@@ -40,7 +40,7 @@ void AQ3Gib::Tick(float Dt)
 		bLanded = true; SetActorTickEnabled(false);
 		SetActorLocation(H.ImpactPoint + H.ImpactNormal * (bBlood ? 1.f : Size * .3f));
 		if (bBlood) { SetActorRotation(FRotator::ZeroRotator); SetActorScale3D(FVector(Size / 100.f * FMath::FRandRange(2.f, 4.f), Size / 100.f * FMath::FRandRange(2.f, 4.f), .012f)); }
-		SetLifeSpan(bBlood ? 25.f : 25.f);
+		SetLifeSpan(bBlood ? 4.f : 25.f);
 		GStains.Add(this);
 		GStains.RemoveAll([](const TWeakObjectPtr<AQ3Gib>& G) { return !G.IsValid(); });
 		while (GStains.Num() > 180) { if (GStains[0].IsValid()) GStains[0]->Destroy(); GStains.RemoveAt(0); }
@@ -48,6 +48,67 @@ void AQ3Gib::Tick(float Dt)
 	}
 	SetActorLocation(B);
 	AddActorLocalRotation(FQuat(Axis, FMath::DegreesToRadians(Spin * Dt)));
+}
+
+static constexpr float PuddleBubbling = 4.f, PuddleLife = 5.5f;
+
+AQ3Puddle::AQ3Puddle()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+}
+
+UStaticMeshComponent* AQ3Puddle::Add(UStaticMesh* M, UMaterialInterface* Mat)
+{
+	UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this);
+	C->SetStaticMesh(M); C->SetMaterial(0, Mat); C->SetCollisionEnabled(ECollisionEnabled::NoCollision); C->SetCastShadow(false);
+	C->SetupAttachment(RootComponent); C->RegisterComponent(); C->SetWorldScale3D(FVector::ZeroVector);
+	return C;
+}
+
+void AQ3Puddle::Init(float Radius, const FLinearColor& C)
+{
+	R = Radius;
+	UMaterialInterface* Wet = Q3::Shared(C);
+	for (int32 i = 0; i < 6; i++)                                                       // one round pool and a few blots round its edge
+	{
+		const float A = FMath::FRand() * 2.f * PI, Off = i == 0 ? 0.f : R * FMath::FRandRange(.55f, .85f), S = i == 0 ? R * 2.f : R * FMath::FRandRange(.5f, 1.f);
+		DiscAt.Add(FVector4(FMath::Cos(A) * Off, FMath::Sin(A) * Off, S, S * FMath::FRandRange(.75f, 1.f)));
+		Discs.Add(Add(Q3::CylMesh(), Wet));
+	}
+	UMaterialInterface* Froth = Q3::Shared(FMath::Lerp(C, FLinearColor::White, .12f));
+	for (int32 i = 0; i < 9; i++)
+	{
+		FBubble B; B.Age = -FMath::FRandRange(0.f, .7f); Bubbles.Add(B);
+		Domes.Add(Add(Q3::SphereMesh(), Froth));
+	}
+	SetLifeSpan(PuddleLife);
+}
+
+void AQ3Puddle::Tick(float Dt)
+{
+	Super::Tick(Dt);
+	Age += Dt;
+	const float Grow = FMath::Clamp(Age / .5f, 0.f, 1.f), Drain = 1.f - FMath::Clamp((Age - PuddleBubbling) / (PuddleLife - PuddleBubbling), 0.f, 1.f), K = Grow * Drain;
+	for (int32 i = 0; i < Discs.Num(); i++)
+	{
+		const FVector4& D = DiscAt[i];
+		Discs[i]->SetRelativeLocation(FVector(D.X * K, D.Y * K, .8f + i * .12f));
+		Discs[i]->SetRelativeScale3D(FVector(D.Z * K / 100.f, D.W * K / 100.f, .012f));
+	}
+	for (int32 i = 0; i < Domes.Num(); i++)
+	{
+		FBubble& B = Bubbles[i];
+		B.Age += Dt;
+		if (B.Age >= B.Life)                                                            // popped: a new one swells somewhere else
+		{
+			const float A = FMath::FRand() * 2.f * PI, Off = FMath::Sqrt(FMath::FRand()) * R * .75f;
+			B.Age = 0.f; B.Life = FMath::FRandRange(.3f, .7f); B.Size = FMath::FRandRange(9.f, 24.f); B.At = FVector2D(FMath::Cos(A), FMath::Sin(A)) * Off;
+		}
+		const float S = B.Age > 0.f && Age < PuddleBubbling ? B.Size * FMath::Sqrt(B.Age / B.Life) * Grow : 0.f;
+		Domes[i]->SetRelativeLocation(FVector(B.At.X, B.At.Y, 1.5f));
+		Domes[i]->SetRelativeScale3D(FVector(S / 100.f, S / 100.f, S * .8f / 100.f));
+	}
 }
 
 namespace Q3Fx

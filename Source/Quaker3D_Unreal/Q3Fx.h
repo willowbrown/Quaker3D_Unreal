@@ -17,6 +17,25 @@ private:
 	FVector Vel = FVector::ZeroVector, Axis = FVector::UpVector; float Spin = 0.f, Size = 10.f; bool bBlood = false, bLanded = false;
 };
 
+// What is left of a dead monster: a puddle on the floor that bubbles for a few seconds, then drains away.
+UCLASS()
+class AQ3Puddle : public AActor
+{
+	GENERATED_BODY()
+public:
+	AQ3Puddle();
+	virtual void Tick(float Dt) override;
+	void Init(float Radius, const FLinearColor& C);
+private:
+	struct FBubble { float Age = 0.f, Life = .5f, Size = 10.f; FVector2D At = FVector2D::ZeroVector; };
+	UStaticMeshComponent* Add(UStaticMesh* M, UMaterialInterface* Mat);
+	UPROPERTY() TArray<UStaticMeshComponent*> Discs;
+	UPROPERTY() TArray<UStaticMeshComponent*> Domes;
+	TArray<FVector4> DiscAt;                      // x, y, size x, size y of each blot
+	TArray<FBubble> Bubbles;
+	float Age = 0.f, R = 80.f;
+};
+
 namespace Q3Fx
 {
 	extern float ShakeMag;                       // screen shake, decays by itself

@@ -53,7 +53,8 @@ public:
 	UPROPERTY(Replicated) int32 Difficulty = 1;
 	UPROPERTY(Replicated) int32 Alive = 0;
 	UPROPERTY(Replicated) int32 TotalEnemies = 0;
-	UPROPERTY(Replicated) int32 SecretsFound = 0, SecretsTotal = 0;
+	UPROPERTY(Replicated) int32 SecretsFound = 0;
+	UPROPERTY(Replicated) int32 SecretsTotal = 0;
 	UPROPERTY(Replicated) float LevelClock = 0.f;                           // seconds spent on this level (single player and co-op), for the rating
 	UPROPERTY(Replicated) bool bTeam = false;
 	UPROPERTY(Replicated) bool bMatchOver = false;
@@ -108,10 +109,19 @@ public:
 	void JoinGame(const FString& Address);
 	void LeaveGame();
 	// LAN browser
-	struct FLanGame { FString Address, Name; int32 Kind = 0, Players = 0; };
+	struct FLanGame { FString Address, Name; int32 Kind = 0, Players = 0; bool bOnline = false; };
 	TArray<FLanGame> LanGames; double LanSearchUntil = 0.0;
 	void LanSearch();
 	void LanTick();
+	// online browser (Q3ServerList.cpp): hosts that choose to be listed check in; the menu reads the list
+	TArray<FLanGame> OnlineGames; FString OnlineStatus; int32 ServerPage = 0;
+	bool bPublic = false;                                                 // "show my game in the online list", off until the player turns it on
+	static FString ServerListUrl();
+	void OnlineSearch();
+	void OnlineAnnounce();
+	void OnlineRemove();
+	void FindPublicIp();
+	double NextAnnounce = 0.0; int32 ListedPort = 0, SearchSeq = 0; bool bListed = false; FString PublicIp;
 
 	// ---- Team Battle (Open Field): Red against Blue, nine classes, capture the enemy flag; both sides are filled with bots
 	FVector FlagHome[2];

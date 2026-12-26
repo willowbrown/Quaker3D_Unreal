@@ -238,7 +238,9 @@ void AQ3Hud::DrawMenu(AQ3GameMode* GM, APlayerController* PC)
 		if (Button(TEXT("Co-op  (level 1)"), X, Yy, HW, BH)) GM->HostGame(0, 0, 1);
 		if (Button(TEXT("Deathmatch  (PvP)"), X + HW + 14.f * Sc, Yy, HW, BH)) GM->HostGame(1, 4, 1);
 		if (Button(TEXT("Team Battle"), X + (HW + 14.f * Sc) * 2.f, Yy, HW, BH)) GM->HostGame(2, 0, 1);
-		Yy += BH + 30.f * Sc;
+		Yy += BH + 8.f * Sc;
+		if (Button(GM->bPublic ? TEXT("Show my game in the online list:  ON  (others see your IP address)") : TEXT("Show my game in the online list:  OFF"), X, Yy, 868.f * Sc, 40.f * Sc)) { GM->bPublic = !GM->bPublic; GM->SaveSettings(); }
+		Yy += 54.f * Sc;
 		DrawText(TEXT("Join a game by address (type the host's IP address, then Enter):"), FLinearColor(.85f, .85f, .85f), X, Yy, Med, .85f * Sc); Yy += 34.f * Sc;
 		static const struct { FKey K; const TCHAR* C; } Typed[] = { { EKeys::Zero, TEXT("0") }, { EKeys::One, TEXT("1") }, { EKeys::Two, TEXT("2") }, { EKeys::Three, TEXT("3") }, { EKeys::Four, TEXT("4") }, { EKeys::Five, TEXT("5") }, { EKeys::Six, TEXT("6") }, { EKeys::Seven, TEXT("7") }, { EKeys::Eight, TEXT("8") }, { EKeys::Nine, TEXT("9") }, { EKeys::NumPadZero, TEXT("0") }, { EKeys::NumPadOne, TEXT("1") }, { EKeys::NumPadTwo, TEXT("2") }, { EKeys::NumPadThree, TEXT("3") }, { EKeys::NumPadFour, TEXT("4") }, { EKeys::NumPadFive, TEXT("5") }, { EKeys::NumPadSix, TEXT("6") }, { EKeys::NumPadSeven, TEXT("7") }, { EKeys::NumPadEight, TEXT("8") }, { EKeys::NumPadNine, TEXT("9") }, { EKeys::Period, TEXT(".") }, { EKeys::Decimal, TEXT(".") }, { EKeys::Semicolon, TEXT(":") } };
 		for (const auto& T : Typed) if (PC->WasInputKeyJustPressed(T.K) && GM->JoinText.Len() < 24) GM->JoinText += T.C;
@@ -249,16 +251,21 @@ void AQ3Hud::DrawMenu(AQ3GameMode* GM, APlayerController* PC)
 			if (Button(TEXT("Join a game hosted by the Unity version (Co-op, PvP or Team Battle)"), X, Yy + BH + 8.f * Sc, 740.f * Sc, BH, GM->JoinText.Len() > 0)) GM->JoinUnity(GM->JoinText);
 			if (!GM->UnityStatus.IsEmpty()) DrawText(GM->UnityStatus, FLinearColor(1.f, .85f, .4f), X, Yy + 2.f * BH + 16.f * Sc, Med, .8f * Sc);
 			Yy += 2.f * BH + 56.f * Sc;
-		DrawText(TEXT("Games found on this network:"), FLinearColor(.85f, .85f, .85f), X, Yy, Med, .85f * Sc);
+		DrawText(TEXT("Servers (on your network and online):"), FLinearColor(.85f, .85f, .85f), X, Yy, Med, .85f * Sc);
 		if (Button(TEXT("Search again"), X + 540.f * Sc, Yy - 8.f * Sc, 200.f * Sc, 40.f * Sc)) GM->LanSearch();
 		Yy += 40.f * Sc;
-		if (GM->LanGames.Num() == 0) DrawText(FPlatformTime::Seconds() < GM->LanSearchUntil ? TEXT("searching...") : TEXT("none found"), FLinearColor(.6f, .6f, .6f), X, Yy, Med, .8f * Sc);
-		for (int32 i = 0; i < GM->LanGames.Num() && i < 4; i++)
+		TArray<AQ3GameMode::FLanGame> All = GM->LanGames; All.Append(GM->OnlineGames);
+		const int32 Rows = FMath::Max(1, (int32)((H - 92.f * Sc - Yy) / (48.f * Sc))), Pages = FMath::Max(1, FMath::DivideAndRoundUp(All.Num(), Rows));
+		GM->ServerPage %= Pages;
+		if (Pages > 1 && Button(FString::Printf(TEXT("More  (%d/%d)"), GM->ServerPage + 1, Pages), X + 754.f * Sc, Yy - 48.f * Sc, 160.f * Sc, 40.f * Sc)) GM->ServerPage = (GM->ServerPage + 1) % Pages;
+		for (int32 i = GM->ServerPage * Rows; i < All.Num() && i < (GM->ServerPage + 1) * Rows; i++)
 		{
-			const auto& G = GM->LanGames[i]; static const TCHAR* Kinds[3] = { TEXT("Co-op"), TEXT("Deathmatch"), TEXT("Team Battle") };
-			if (Button(FString::Printf(TEXT("%s   -   %d player(s)   -   %s"), Kinds[FMath::Clamp(G.Kind, 0, 2)], G.Players, *G.Address), X, Yy, 740.f * Sc, 44.f * Sc)) GM->JoinGame(G.Address);
-			Yy += 52.f * Sc;
+			const auto& G = All[i]; static const TCHAR* Kinds[3] = { TEXT("Co-op"), TEXT("Deathmatch"), TEXT("Team Battle") };
+			if (Button(FString::Printf(TEXT("%s:  %s   -   %d player(s)   -   %s"), G.bOnline ? *G.Name : TEXT("LAN"), Kinds[FMath::Clamp(G.Kind, 0, 2)], G.Players, *G.Address), X, Yy, 868.f * Sc, 42.f * Sc)) GM->JoinGame(G.Address);
+			Yy += 48.f * Sc;
 		}
+		const FString Note = !GM->OnlineStatus.IsEmpty() ? GM->OnlineStatus : All.Num() == 0 ? FString(TEXT("none found")) : FString();
+		if (!Note.IsEmpty()) DrawText(Note, FLinearColor(.6f, .6f, .6f), X, Yy, Med, .8f * Sc);
 		if (Button(TEXT("Back"), BX, H - 86.f * Sc, BW, BH)) GM->Menu = GM->MenuBack;
 		break;
 	}

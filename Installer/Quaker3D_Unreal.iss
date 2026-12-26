@@ -36,9 +36,9 @@ Source: "..\ThirdParty-Rocketbox.txt"; DestDir: "{app}"; Flags: ignoreversion
 [Icons]
 Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExe}"
 Name: "{group}\Uninstall {#AppName}"; Filename: "{uninstallexe}"
-Name: "{group}\Dedicated Server - Co-op"; Filename: "{app}\{#AppExe}"; Parameters: "/Engine/Maps/Entry?listen -dedicated -nullrhi -nosound -nosplash -host=coop -level=1"; Comment: "Runs a co-op game server with no window and no player of its own. Others join over the network."
-Name: "{group}\Dedicated Server - Deathmatch"; Filename: "{app}\{#AppExe}"; Parameters: "/Engine/Maps/Entry?listen -dedicated -nullrhi -nosound -nosplash -host=pvp -level=5"; Comment: "Runs a deathmatch server with no window and no player of its own."
-Name: "{group}\Dedicated Server - Team Battle"; Filename: "{app}\{#AppExe}"; Parameters: "/Engine/Maps/Entry?listen -dedicated -nullrhi -nosound -nosplash -host=team"; Comment: "Runs a Team Battle server (bots fill empty classes) with no window and no player of its own."
+Name: "{group}\Dedicated Server - Co-op"; Filename: "{app}\{#AppExe}"; Parameters: "/Engine/Maps/Entry?listen -dedicated -nullrhi -nosound -nosplash -host=coop -level=1 -public"; Comment: "Runs a co-op game server with no window and no player of its own. Others join over the network. Listed in the online server list."
+Name: "{group}\Dedicated Server - Deathmatch"; Filename: "{app}\{#AppExe}"; Parameters: "/Engine/Maps/Entry?listen -dedicated -nullrhi -nosound -nosplash -host=pvp -level=5 -public"; Comment: "Runs a deathmatch server with no window and no player of its own. Listed in the online server list."
+Name: "{group}\Dedicated Server - Team Battle"; Filename: "{app}\{#AppExe}"; Parameters: "/Engine/Maps/Entry?listen -dedicated -nullrhi -nosound -nosplash -host=team -public"; Comment: "Runs a Team Battle server (bots fill empty classes) with no window and no player of its own. Listed in the online server list."
 Name: "{group}\Stop Dedicated Server (closes all Quaker 3D)"; Filename: "{sys}\taskkill.exe"; Parameters: "/F /IM Quaker3D_Unreal.exe /IM Quaker3D_Unreal-Win64-Shipping.exe"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon
 

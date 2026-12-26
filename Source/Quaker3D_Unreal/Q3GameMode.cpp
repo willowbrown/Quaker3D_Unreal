@@ -1,4 +1,5 @@
 #include "Q3GameMode.h"
+#include "Q3Mode.h"
 #include "Q3Common.h"
 #include "Q3Player.h"
 #include "Q3Enemy.h"
@@ -282,6 +283,7 @@ void AQ3GameMode::LoadSettings()
 	GConfig->GetFloat(*Sec, TEXT("Music"), MusicVol, GGameUserSettingsIni);
 	GConfig->GetFloat(*Sec, TEXT("Aim"), AimStrength, GGameUserSettingsIni);
 	GConfig->GetBool(*Sec, TEXT("InvertY"), bInvertY, GGameUserSettingsIni);
+	GConfig->GetBool(*Sec, TEXT("Public"), bPublic, GGameUserSettingsIni);
 	GConfig->GetInt(*Sec, TEXT("Difficulty"), Difficulty, GGameUserSettingsIni);
 	Difficulty = FMath::Clamp(Difficulty, 0, 2);
 }
@@ -296,6 +298,7 @@ void AQ3GameMode::SaveSettings() const
 	GConfig->SetFloat(*Sec, TEXT("Music"), MusicVol, GGameUserSettingsIni);
 	GConfig->SetFloat(*Sec, TEXT("Aim"), AimStrength, GGameUserSettingsIni);
 	GConfig->SetBool(*Sec, TEXT("InvertY"), bInvertY, GGameUserSettingsIni);
+	GConfig->SetBool(*Sec, TEXT("Public"), bPublic, GGameUserSettingsIni);
 	GConfig->SetInt(*Sec, TEXT("Difficulty"), Difficulty, GGameUserSettingsIni);
 	GConfig->Flush(false, GGameUserSettingsIni);
 }
@@ -310,6 +313,10 @@ void AQ3GameMode::Init(const FString& Options)
 	FString HostArg;                                                                              // test / dedicated-style start: -host=coop|pvp|team
 	if (FParse::Value(FCommandLine::Get(), TEXT("host="), HostArg)) { PendingHostKind = HostArg == TEXT("pvp") ? 1 : HostArg == TEXT("team") ? 2 : 0; PendingHostLevel = FMath::Clamp(L - 1, 0, Q3Levels::Count - 1); FParse::Value(FCommandLine::Get(), TEXT("cls="), PendingHostCls); }
 	if (PendingHostKind >= 0) bDirect = true;
+	// A finished (Shipping) build ignores "?listen" on the command line, so a server asked for with -host or -dedicated opens itself here.
+	static bool bSelfHosted = false;                                                             // once only: if the port is taken, do not reload for ever
+	if (!bSelfHosted && GetNetMode() == NM_Standalone && (Q3Dedicated() || FCString::Stristr(FCommandLine::Get(), TEXT("-host="))))
+	{ bSelfHosted = true; if (PendingHostKind < 0) PendingHostKind = 0; UGameplayStatics::OpenLevel(this, FName(TEXT("/Engine/Maps/Entry")), true, TEXT("listen")); }
 	Menu = bDirect ? EQ3Menu::None : EQ3Menu::Main;
 	FString MenuArg; if (FParse::Value(FCommandLine::Get(), TEXT("menu="), MenuArg)) { MenuBack = EQ3Menu::Pause; Menu = MenuArg == TEXT("options") ? EQ3Menu::Options : MenuArg == TEXT("levels") ? EQ3Menu::Levels : MenuArg == TEXT("multi") ? EQ3Menu::Multi : EQ3Menu::Pause; if (Menu == EQ3Menu::Multi) LanSearch(); }
 	if (PendingHostKind == 2) { StartTeam(PendingHostCls); }
@@ -380,6 +387,7 @@ void AQ3GameMode::ClearLocal()
 	for (AActor* A : SkyActors) if (A) A->Destroy();
 	SkyActors.Reset();
 	if (LevelActor) { LevelActor->Destroy(); LevelActor = nullptr; }
+	for (TActorIterator<AQ3Fire> It(GetWorld()); It; ++It) It->Destroy();        // destroying the level actor only detaches its flames, which left them floating in the next level
 }
 
 void AQ3GameMode::ClearActors()
@@ -606,6 +614,8 @@ void AQ3GameMode::Tick(float Dt)
 			static bool bDone = false; TArray<AQ3Player*> L; for (TActorIterator<AQ3Player> It(GetWorld()); It; ++It) L.Add(*It);
 			if (!bDone && L.Num() >= 2 && GetWorld()->GetTimeSeconds() > 8.f) { bDone = true; if (!L[0]->IsLocallyControlled()) Swap(L[0], L[1]); const FVector A = L[0]->GetActorLocation(); L[1]->TeleportTo(A + FVector(150.f, 0, 0), FRotator::ZeroRotator); L[0]->ClientRespawned(FRotator::ZeroRotator); UE_LOG(LogTemp, Display, TEXT("Q3 PVPTEST placed the players")); }
 		}
+		static bool bListAsked = false;                                                                  // test: -listservers asks the online list once
+		if (!bListAsked && FParse::Param(FCommandLine::Get(), TEXT("listservers")) && GetWorld()->GetTimeSeconds() > 2.f) { bListAsked = true; OnlineSearch(); }
 		FString JoinArg; static bool bJoined = false;                                                     // test: -join=ip connects after 3 seconds
 		if (!bJoined && FParse::Value(FCommandLine::Get(), TEXT("join="), JoinArg) && GetWorld()->GetTimeSeconds() > 3.f) { bJoined = true; UE_LOG(LogTemp, Display, TEXT("Q3 joining %s"), *JoinArg); JoinGame(JoinArg); }
 		static double NetLogAt = 0.0; const double Now2 = FPlatformTime::Seconds();
@@ -904,6 +914,7 @@ static const int32 GLanPort = 7778;
 
 void AQ3GameMode::EndPlay(const EEndPlayReason::Type Why)
 {
+	OnlineRemove();
 	ISocketSubsystem* SS = ISocketSubsystem::Get(PLATFORM_SOCKETSUBSYSTEM);
 	if (SS) { if (LanSock) { SS->DestroySocket(LanSock); LanSock = nullptr; } if (LanListen) { SS->DestroySocket(LanListen); LanListen = nullptr; } }
 	if (ULink.IsValid()) ULink->Close(true);
@@ -912,6 +923,7 @@ void AQ3GameMode::EndPlay(const EEndPlayReason::Type Why)
 
 void AQ3GameMode::LanSearch()
 {
+	ServerPage = 0; OnlineSearch();
 	ISocketSubsystem* SS = ISocketSubsystem::Get(PLATFORM_SOCKETSUBSYSTEM);
 	if (!SS) return;
 	if (LanSock) { SS->DestroySocket(LanSock); LanSock = nullptr; }
@@ -935,6 +947,9 @@ void AQ3GameMode::LanTick()
 {
 	ISocketSubsystem* SS = ISocketSubsystem::Get(PLATFORM_SOCKETSUBSYSTEM);
 	if (!SS) return;
+	// hosting a public game: check in with the online list (-public is for dedicated servers, the menu switch for everyone else)
+	if (GetNetMode() == NM_ListenServer && HasAuthority() && (bPublic || FParse::Param(FCommandLine::Get(), TEXT("public"))) && FPlatformTime::Seconds() >= NextAnnounce)
+	{ NextAnnounce = FPlatformTime::Seconds() + 30.0; OnlineAnnounce(); }
 	// hosting: answer
 	if (GetNetMode() == NM_ListenServer && HasAuthority())
 	{
