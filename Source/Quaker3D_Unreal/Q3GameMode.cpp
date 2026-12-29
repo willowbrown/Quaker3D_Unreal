@@ -285,7 +285,7 @@ void AQ3GameMode::LoadSettings()
 	GConfig->GetBool(*Sec, TEXT("InvertY"), bInvertY, GGameUserSettingsIni);
 	GConfig->GetBool(*Sec, TEXT("Public"), bPublic, GGameUserSettingsIni);
 	GConfig->GetInt(*Sec, TEXT("Difficulty"), Difficulty, GGameUserSettingsIni);
-	Difficulty = FMath::Clamp(Difficulty, 0, 2);
+	Difficulty = FMath::Clamp(Difficulty, 0, 3);
 }
 
 void AQ3GameMode::SaveSettings() const
@@ -309,7 +309,7 @@ void AQ3GameMode::Init(const FString& Options)
 	int32 L = 1, D = Difficulty;
 	bool bDirect = FParse::Value(FCommandLine::Get(), TEXT("level="), L) || FParse::Param(FCommandLine::Get(), TEXT("nomenu"));
 	FParse::Value(FCommandLine::Get(), TEXT("difficulty="), D);
-	Difficulty = FMath::Clamp(D, 0, 2);
+	Difficulty = FMath::Clamp(D, 0, 3);
 	FString HostArg;                                                                              // test / dedicated-style start: -host=coop|pvp|team
 	if (FParse::Value(FCommandLine::Get(), TEXT("host="), HostArg)) { PendingHostKind = HostArg == TEXT("pvp") ? 1 : HostArg == TEXT("team") ? 2 : 0; PendingHostLevel = FMath::Clamp(L - 1, 0, Q3Levels::Count - 1); FParse::Value(FCommandLine::Get(), TEXT("cls="), PendingHostCls); }
 	if (PendingHostKind >= 0) bDirect = true;
@@ -803,7 +803,7 @@ void AQ3GameMode::DropTick(float Dt)
 {
 	NextDrop -= Dt;
 	if (NextDrop > 0.f || OpenCells.Num() == 0) return;
-	const float DM = Difficulty == 0 ? .8f : Difficulty == 2 ? 1.3f : 1.f;
+	const float DM = Difficulty == 0 ? .8f : Difficulty == 2 ? 1.3f : Difficulty == 3 ? 1.7f : 1.f;
 	NextDrop = FMath::FRandRange(6.f, 12.f) * DM;
 	Drops.RemoveAll([](const TWeakObjectPtr<AQ3Pickup>& P) { return !P.IsValid(); });
 	if (Drops.Num() >= 10) return;
@@ -876,7 +876,7 @@ bool AQ3GameMode::LoadGame()
 	if (IsNetGame()) return false;
 	UQ3SaveGame* D = HasSave() ? Cast<UQ3SaveGame>(UGameplayStatics::LoadGameFromSlot(GSlot, 0)) : nullptr;
 	if (!D || D->Level < 0 || D->Level >= Q3Levels::Count) { SaveMsg = TEXT("No saved game found"); SaveMsgUntil = FPlatformTime::Seconds() + 2.5; return false; }
-	Difficulty = FMath::Clamp(D->Difficulty, 0, 2);
+	Difficulty = FMath::Clamp(D->Difficulty, 0, 3);
 	LoadLevel(D->Level, true);
 	AQ3Player* Pl = Cast<AQ3Player>(UGameplayStatics::GetPlayerPawn(this, 0));
 	if (Pl)

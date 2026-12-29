@@ -39,11 +39,11 @@ namespace Q3Levels
 	extern const TCHAR* const Names[Count];
 
 	inline bool IsBoss(int32 L) { return L % 4 == 3; }
-	inline float HpMul(int32 D) { return D == 0 ? 0.7f : D == 2 ? 1.4f : 1.f; }
-	inline float SpeedMul(int32 D) { return D == 0 ? 0.8f : D == 2 ? 1.2f : 1.f; }
-	inline float DamageMul(int32 D) { return D == 0 ? 0.6f : D == 2 ? 1.5f : 1.f; }
-	inline float CountMul(int32 D) { return D == 0 ? 0.7f : D == 2 ? 1.4f : 1.f; }
-	inline int32 PickupBonus(int32 D) { return D == 0 ? 1 : D == 2 ? -1 : 0; }
+	inline float HpMul(int32 D) { return D == 0 ? 0.7f : D == 2 ? 1.4f : D == 3 ? 1.9f : 1.f; }
+	inline float SpeedMul(int32 D) { return D == 0 ? 0.8f : D == 2 ? 1.2f : D == 3 ? 1.3f : 1.f; }
+	inline float DamageMul(int32 D) { return D == 0 ? 0.6f : D == 2 ? 1.5f : D == 3 ? 2.2f : 1.f; }
+	inline float CountMul(int32 D) { return D == 0 ? 0.7f : D == 2 ? 1.4f : D == 3 ? 1.8f : 1.f; }
+	inline int32 PickupBonus(int32 D) { return D == 0 ? 1 : D == 2 ? -1 : D == 3 ? -2 : 0; }
 	inline int32 EnemyHp(int32 L) { return 40 + L * 8; }
 	inline float EnemySpeed(int32 L) { return 3.f + FMath::Min(L, 14) * 0.25f; }      // metres per second
 	inline int32 DmgMin(int32 L) { return 6 + FMath::Min(L, 16); }

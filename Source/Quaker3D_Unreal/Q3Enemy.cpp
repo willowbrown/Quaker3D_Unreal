@@ -304,7 +304,7 @@ void AQ3Enemy::Configure()
 {
 	const int32 Level = NetLevel, Diff = NetDiff; const EQ3Type InType = (EQ3Type)NetType;
 	Type = InType; bBoss = Type == EQ3Type::Boss;
-	Sc = bBoss ? FMath::Min(3.4f, 2.3f + .45f * (Level / 4)) : Type == EQ3Type::Undead ? 1.6f : 1.f;
+	Sc = bBoss ? FMath::Min(1.8f, 1.65f + .03f * (Level / 4)) : Type == EQ3Type::Undead ? 1.6f : 1.f;
 	const float Hue = FMath::Fmod(Level * .05f, 1.f);
 	FLinearColor Skin;
 	switch (Type)
@@ -423,13 +423,23 @@ void AQ3Enemy::Tick(float Dt)
 	const FVector Me = GetActorLocation(), Tgt = Pl->GetActorLocation();
 	const float D = FVector::Dist2D(Me, Tgt);
 	FCollisionQueryParams P(SCENE_QUERY_STAT(Q3See), true, this); P.AddIgnoredActor(Pl);
-	const bool bSameFloor = FMath::Abs(Tgt.Z - Me.Z) < 280.f || Type == EQ3Type::Floater;
+	// floors are compared by where the feet are: a big monster's centre is far above a player's, even on the same floor
+	const float Feet = Me.Z - GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	const float Rise = (Tgt.Z - Pl->GetSimpleCollisionHalfHeight()) - Feet;
+	const bool bSameFloor = FMath::Abs(Rise) < 280.f || Type == EQ3Type::Floater;
 	const bool LOS = !GetWorld()->LineTraceTestByChannel(Me + FVector(0, 0, 30), Tgt, ECC_Visibility, P);
 	if (!bAware) { if ((LOS && D < 2200.f) || D < 400.f) bAware = true; else { Animate(Dt, false); return; } }
 	const float Now = GetWorld()->GetTimeSeconds();
 	const bool bEnraged = bBoss && Health < MaxHealth * .4f;
 
-	FVector Dir = (LOS && bSameFloor) ? (Tgt - Me).GetSafeNormal2D() : GM->FlowDir(Me);
+	bool bStraight = LOS && bSameFloor;
+	if (bStraight && bBoss)                                                                              // a wide body needs a wide gap, not just a line of sight
+	{
+		FHitResult Hit; const float R = GetCapsuleComponent()->GetScaledCapsuleRadius() * .9f;
+		bStraight = !GetWorld()->SweepSingleByObjectType(Hit, Me, FVector(Tgt.X, Tgt.Y, Me.Z), FQuat::Identity, FCollisionObjectQueryParams(ECC_WorldStatic), FCollisionShape::MakeSphere(R), P);
+	}
+	FVector Dir = bStraight ? (Tgt - Me).GetSafeNormal2D() : GM->FlowDir(Type == EQ3Type::Floater ? Me : FVector(Me.X, Me.Y, Feet + 88.f));
+	if (Dir.IsNearlyZero() && LOS && bSameFloor) Dir = (Tgt - Me).GetSafeNormal2D();
 	if (Type == EQ3Type::Floater)                                                                      // hovers about eye height above the floor it is over
 	{
 		const float FloorZ = (Me.Z > Q3::UpZ * .5f) ? Q3::UpZ : 0.f;
@@ -451,7 +461,7 @@ void AQ3Enemy::Tick(float Dt)
 
 	AtkT -= Dt;
 	bool bAtk = false;
-	if (bSameFloor && D <= Reach && FMath::Abs(Tgt.Z - Me.Z) < 250.f * Sc)
+	if (bSameFloor && D <= Reach && FMath::Abs(Rise) < 250.f * Sc)
 	{
 		bAtk = true;
 		if (AtkT <= 0.f && Type != EQ3Type::Undead)
@@ -479,7 +489,7 @@ void AQ3Enemy::BossAttacks(AQ3Player* Pl, float D)
 		const float R = 800.f + Sc * 160.f;
 		for (TActorIterator<AQ3Player> It(GetWorld()); It; ++It)
 		{
-			if (It->bDead || FMath::Abs(It->GetActorLocation().Z - GetActorLocation().Z) > 320.f) continue;
+			if (It->bDead || FMath::Abs((It->GetActorLocation().Z - It->GetSimpleCollisionHalfHeight()) - At.Z) > 320.f) continue;
 			const float Dd = FVector::Dist2D(It->GetActorLocation(), At); if (Dd > R) continue;
 			UGameplayStatics::ApplyDamage(*It, FMath::RandRange(DmgHi * 1.1f, DmgHi * 1.7f) * (1.f - .6f * Dd / R), nullptr, this, nullptr);
 		}

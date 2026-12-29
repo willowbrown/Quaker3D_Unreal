@@ -113,8 +113,8 @@ void AQ3Hud::DrawMenu(AQ3GameMode* GM, APlayerController* PC)
 	Vignette(W, H, 2.2f);
 	{ const float Tm = (float)FPlatformTime::Seconds(); for (int32 i = 0; i < 56; i++) { const float Fx = FMath::Frac(i * .6180339f), Ph = FMath::Frac(Tm * (.025f + .02f * (i % 5)) + i * .137f); const float Px = Fx * W + FMath::Sin(Tm * .6f + i) * 24.f * Sc, Py = H * (1.05f - Ph * 1.1f), Sz = (2.f + (i % 3)) * Sc; DrawRect(FLinearColor(1.f, .5f + .25f * Fx, .12f, (1.f - Ph) * .55f), Px, Py, Sz, Sz); } }
 	const float BW = 380.f * Sc, BH = 54.f * Sc, BX = (W - BW) * .5f;
-	const FString Diffs[3] = { TEXT("Easy"), TEXT("Normal"), TEXT("Hard") };
-	float Y = GM->Menu == EQ3Menu::Main ? H * .27f : H * .30f;
+	const FString Diffs[4] = { TEXT("Easy"), TEXT("Medium"), TEXT("Hard"), TEXT("Really Hard") };
+	float Y = GM->Menu == EQ3Menu::Main ? H * .255f : H * .30f;
 	auto Next = [&]() { const float Cur = Y; Y += BH + 14.f * Sc; return Cur; };
 
 	switch (GM->Menu)
@@ -124,7 +124,11 @@ void AQ3Hud::DrawMenu(AQ3GameMode* GM, APlayerController* PC)
 		CentredText(TEXT("QUAKER 3D"), H * .06f, FLinearColor(1.f, .78f, .25f), Big, 4.5f * Sc);
 		Gradient(W * .5f - 300.f * Sc, H * .06f + 112.f * Sc, 600.f * Sc, 3.f * Sc, FLinearColor(.95f, .55f, .1f, 0.f), FLinearColor(.95f, .55f, .1f, 1.f));
 		CentredText(TEXT("Unreal Engine edition"), H * .06f + 120.f * Sc, FLinearColor(.8f, .8f, .8f), Med, Sc);
-		if (Button(TEXT("New Game"), BX, Next(), BW, BH)) GM->StartGame(0);
+		{
+			const float Yr = Next();
+			if (Button(TEXT("New Game"), BX, Yr, BW * .5f - 5.f * Sc, BH)) GM->StartGame(0);
+			if (Button(Diffs[GM->Difficulty], BX + BW * .5f + 5.f * Sc, Yr, BW * .5f - 5.f * Sc, BH)) { GM->Difficulty = (GM->Difficulty + 1) % 4; GM->SaveSettings(); }
+		}
 		if (GM->HasSave() && !GM->IsNetGame() && Button(TEXT("Load Game"), BX, Next(), BW, BH)) { if (GM->LoadGame()) GM->CloseMenu(); }
 		if (Button(TEXT("Team Battle  -  Open Field"), BX, Next(), BW, BH)) GM->OpenMenu(EQ3Menu::Class);
 		if (Button(TEXT("Multiplayer  -  LAN or IP"), BX, Next(), BW, BH)) { GM->OpenMenu(EQ3Menu::Multi); GM->LanSearch(); }
@@ -161,7 +165,7 @@ void AQ3Hud::DrawMenu(AQ3GameMode* GM, APlayerController* PC)
 		Slider(TEXT("Mouse sensitivity"), X, Y, TW, GM->Sens, 0.02f, 0.30f, FString::Printf(TEXT("%.2f"), GM->Sens)); Y += 56.f * Sc;
 		Slider(TEXT("Field of view"), X, Y, TW, GM->Fov, 70.f, 120.f, FString::Printf(TEXT("%d"), FMath::RoundToInt(GM->Fov))); Y += 66.f * Sc;
 		if (Button(FString::Printf(TEXT("Invert mouse Y:  %s"), GM->bInvertY ? TEXT("ON") : TEXT("OFF")), BX, Y, BW, BH)) GM->bInvertY = !GM->bInvertY; Y += BH + 14.f * Sc;
-		if (Button(FString::Printf(TEXT("Difficulty:  %s"), *Diffs[GM->Difficulty]), BX, Y, BW, BH)) GM->Difficulty = (GM->Difficulty + 1) % 3; Y += BH + 6.f * Sc;
+		if (Button(FString::Printf(TEXT("Difficulty:  %s"), *Diffs[GM->Difficulty]), BX, Y, BW, BH)) GM->Difficulty = (GM->Difficulty + 1) % 4; Y += BH + 6.f * Sc;
 		CentredText(TEXT("Difficulty applies from the next level you load."), Y, FLinearColor(.65f, .65f, .65f), Med, .8f * Sc); Y += 60.f * Sc;
 		if (Button(TEXT("Back"), BX, Y, BW, BH)) { GM->SaveSettings(); GM->Menu = GM->MenuBack; }
 		break;
