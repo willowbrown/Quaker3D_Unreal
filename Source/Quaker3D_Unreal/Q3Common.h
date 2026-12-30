@@ -114,7 +114,7 @@ namespace Q3
 struct FQ3Armor { const TCHAR* Name; int32 Points; float Absorb; FLinearColor Color; };
 namespace Q3Armors
 {
-	constexpr int32 Count = 6;
+	constexpr int32 Count = 7;          // the last, Dragon Armor, lies only in a vault
 	inline const FQ3Armor& Get(int32 I)
 	{
 		static const FQ3Armor A[Count] =
@@ -125,6 +125,7 @@ namespace Q3Armors
 			{ TEXT("Plate Armor"),  150, .65f, FLinearColor(.75f, .78f, .85f) },
 			{ TEXT("Power Armor"),  200, .75f, FLinearColor(1.f, .55f, .1f) },
 			{ TEXT("Titan Armor"),  300, .85f, FLinearColor(.2f, .9f, 1.f) },
+			{ TEXT("Dragon Armor"), 500, .9f,  FLinearColor(.85f, .06f, .1f) },
 		};
 		return A[FMath::Clamp(I, 0, Count - 1)];
 	}

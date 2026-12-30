@@ -5,6 +5,7 @@
 // X,Z = first cell of the climb, DX,DZ = direction, Len = cells it covers. The foot is one cell before it, the landing one cell after.
 struct FQ3Link { int32 X = 0, Z = 0, DX = 0, DZ = 0, Len = 3; bool bRamp = false; };
 
+struct FQ3Loot { int32 X = 0, Y = 0; TCHAR Code = 'H'; float OX = 0, OY = 0; };   // a further item sharing a cell, OX,OY cm from its middle
 struct FQ3Crate { float X = 0, Y = 0, SX = 1, SY = 1, Yaw = 0; };       // a low crate on the Open Field (cm)
 
 // A generated dungeon: a ground floor plus (when a staircase fits) an upper floor.
@@ -19,6 +20,7 @@ struct FQ3Level
 	TArray<FQ3Link> Links;
 	TArray<FIntPoint> DoorCells;          // locked vault doors: a gold key opens each, the prize sits two cells behind
 	TArray<FIntPoint> SecretWalls;        // wall cells that are really cracked walls (shoot them open); the alcove prize is one cell behind each
+	TArray<FQ3Loot> Loot;                 // the rest of a secret or vault stash (the grid holds one item per cell)
 	// Open Field (Team Battle): 60 x 40 cells padded with rock to a square. ',' is floor inside a building (it gets a roof), 'R'/'U' the Red/Blue flag, 'r'/'u' spawn points.
 	bool bOutdoor = false; TArray<bool> Roof; TArray<FQ3Crate> Crates; TArray<FIntPoint> Spawn[2]; FIntPoint FlagCell[2];
 

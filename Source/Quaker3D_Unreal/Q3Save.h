@@ -23,6 +23,7 @@ public:
 	UPROPERTY() float Yaw = 0.f;
 	UPROPERTY() float Pitch = 0.f;
 	UPROPERTY() float Health = 100.f;
+	UPROPERTY() float MaxHealth = 100.f;
 	UPROPERTY() float Armor = 0.f;
 	UPROPERTY() TArray<bool> Has;
 	UPROPERTY() TArray<int32> Ammo;

@@ -201,11 +201,18 @@ namespace Q3Levels
 				}
 			}
 			const int32 NSecrets = bCompat ? 0 : Level >= 9 ? 2 : Level >= 2 ? 1 : 0;       // the Unity game has no secrets
+			// a secret is worth finding: armor a grade better than any lying about, a gun ahead of its time, mega health and an ammunition cache
+			const TCHAR BetterArmor = (TCHAR)(TEXT('a') + FMath::Min(MaxT + 1, 5));
+			const TCHAR BetterGun[2] = { MaxW < 5 ? (TCHAR)(TEXT('1') + MaxW) : TEXT('5'), MaxW < 4 ? (TCHAR)(TEXT('2') + MaxW) : TEXT('9') };
 			for (int32 K = 0; K < NSecrets && Cands.Num() > 0; K++)
 			{
 				const int32 Pick = Rng.RandHelper(Cands.Num()); const FCand C = Cands[Pick];
 				Out.SecretWalls.Add(FIntPoint(C.X + C.DX, C.Y + C.DY));
-				Out.Set(C.X + 2 * C.DX, C.Y + 2 * C.DY, K == 0 ? (TCHAR)(TEXT('a') + MaxT) : TEXT('H'));
+				const int32 AX = C.X + 2 * C.DX, AY = C.Y + 2 * C.DY;
+				Out.Set(AX, AY, BetterArmor);
+				Out.Loot.Add({ AX, AY, BetterGun[K], 110.f, 0.f });
+				Out.Loot.Add({ AX, AY, TEXT('M'), -110.f, 0.f });
+				Out.Loot.Add({ AX, AY, TEXT('N'), 0.f, 110.f });
 				Cands.RemoveAll([&](const FCand& O) { return FMath::Abs(O.X - C.X) + FMath::Abs(O.Y - C.Y) < 8; });      // keep them well apart
 			}
 		}
@@ -233,8 +240,21 @@ namespace Q3Levels
 			{
 				const FCand2 C = Cands[Rng.RandHelper(Cands.Num())];
 				if (!bCompat) Out.DoorCells.Add(FIntPoint(C.X + C.DX, C.Y + C.DY));              // a Unity game has no vault door: the cell stays solid rock
-				Out.Set(C.X + 2 * C.DX, C.Y + 2 * C.DY, (TCHAR)(TEXT('a') + MaxT));               // best armor
-				Out.Set(C.X + 3 * C.DX, C.Y + 3 * C.DY, Level >= 7 ? TEXT('9') : TEXT('8'));      // a strong gun at the back
+				const TCHAR Gun = Level >= 7 ? TEXT('9') : TEXT('8');
+				if (bCompat)
+				{
+					Out.Set(C.X + 2 * C.DX, C.Y + 2 * C.DY, (TCHAR)(TEXT('a') + MaxT));
+					Out.Set(C.X + 3 * C.DX, C.Y + 3 * C.DY, Gun);
+				}
+				else
+				{
+					// the gold key's prize, found nowhere else: Dragon Armor and the Dragon Heart, with a strong gun and ammunition
+					const int32 X1 = C.X + 2 * C.DX, Y1 = C.Y + 2 * C.DY, X2 = C.X + 3 * C.DX, Y2 = C.Y + 3 * C.DY;
+					Out.Set(X1, Y1, TEXT('g'));
+					Out.Set(X2, Y2, TEXT('Q'));
+					Out.Loot.Add({ X1, Y1, TEXT('N'), 110.f * C.DY, 110.f * C.DX });
+					Out.Loot.Add({ X2, Y2, Gun, 110.f * C.DY, 110.f * C.DX });
+				}
 				for (int32 Try = 0; Try < 20; Try++)
 				{
 					const int32 Ri = 1 + Rng.RandHelper(N - 1); const FRoom& R = Rooms[Ri];

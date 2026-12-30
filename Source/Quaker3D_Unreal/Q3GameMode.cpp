@@ -476,6 +476,8 @@ void AQ3GameMode::FillWorld(int32 Index)
 				}
 				if (AQ3Pickup* P = GetWorld()->SpawnActor<AQ3Pickup>(Q3::CellCentre(X, Y, Z0 + 55.f), FRotator::ZeroRotator, SP)) { P->Init(C); P->bRespawn = GameKind == 1; LevelPickups.Add(P); }
 			}
+	for (const FQ3Loot& I : Lvl.Loot)                                                   // after the grid's items, so saved pickup numbers stay put
+		if (AQ3Pickup* P = GetWorld()->SpawnActor<AQ3Pickup>(Q3::CellCentre(I.X, I.Y, 55.f) + FVector(I.OX, I.OY, 0.f), FRotator::ZeroRotator, SP)) { P->Init(I.Code); P->bRespawn = GameKind == 1; LevelPickups.Add(P); }
 	Start = GetWorld()->SpawnActor<APlayerStart>(StartAt, FRotator::ZeroRotator, SP);
 	NextDrop = 6.f; Drops.Reset();
 	if (FParse::Param(FCommandLine::Get(), TEXT("showcase")))                                      // test: one of each creature in an arc in front of the player
@@ -853,7 +855,7 @@ void AQ3GameMode::SaveGame()
 	D->Level = LevelIndex; D->Difficulty = Difficulty; D->Cur = Pl->Cur; D->Kills = Kills; D->ArmorTier = Pl->ArmorTier;
 	D->LevelName = Q3Levels::Names[LevelIndex]; D->Stamp = FDateTime::Now().ToString(TEXT("%d %b %Y, %H:%M"));
 	D->Pos = Pl->GetActorLocation(); const FRotator R = Pl->GetControlRotation(); D->Yaw = R.Yaw; D->Pitch = R.Pitch;
-	D->Health = Pl->Health; D->Armor = Pl->Armor;
+	D->Health = Pl->Health; D->MaxHealth = Pl->MaxHealth; D->Armor = Pl->Armor;
 	for (int32 i = 0; i < 10; i++) { D->Has.Add(Pl->bHas[i] != 0); D->Ammo.Add(Pl->Ammo[i]); }
 	for (const TWeakObjectPtr<AQ3Enemy>& E : LevelEnemies) { FQ3EnemySave S; if (E.IsValid()) { S.bDead = E->bDead; S.Health = E->Health; S.Pos = E->GetActorLocation(); } else S.bDead = true; D->Enemies.Add(S); }
 	for (const TWeakObjectPtr<AQ3Pickup>& P : LevelPickups) D->PickupTaken.Add(!P.IsValid());
@@ -881,7 +883,7 @@ bool AQ3GameMode::LoadGame()
 	AQ3Player* Pl = Cast<AQ3Player>(UGameplayStatics::GetPlayerPawn(this, 0));
 	if (Pl)
 	{
-		Pl->Health = D->Health; Pl->Armor = D->Armor; Pl->ArmorTier = D->ArmorTier; Pl->Cur = FMath::Clamp(D->Cur, 0, 9);
+		Pl->MaxHealth = D->MaxHealth; Pl->Health = D->Health; Pl->Armor = D->Armor; Pl->ArmorTier = D->ArmorTier; Pl->Cur = FMath::Clamp(D->Cur, 0, 9);
 		for (int32 i = 0; i < 10 && i < D->Has.Num() && i < D->Ammo.Num(); i++) { Pl->bHas[i] = D->Has[i]; Pl->Ammo[i] = D->Ammo[i]; }
 		Pl->bHasKey = D->bHasKey;
 		Pl->TeleportTo(D->Pos, FRotator::ZeroRotator);

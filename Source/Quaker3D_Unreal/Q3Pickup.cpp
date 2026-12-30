@@ -92,6 +92,18 @@ namespace
 		if (Tier >= 2) { B.P(0, 0, -21.f, -8.f, 14.f, 4.f, 18.f, D); B.P(0, 0, 21.f, -8.f, 14.f, 4.f, 18.f, D); }   // side plates
 		if (Tier >= 4) B.P(1, 9.f, 0, 8.f, 7.f, 7.f, 7.f, FLinearColor::White * 1.5f);                  // chest gem
 		if (Tier >= 5) { B.P(4, 0, -26.f, 28.f, 12.f, 5.f, 5.f, L, 90.f, 0, 0); B.P(4, 0, 26.f, 28.f, 12.f, 5.f, 5.f, L, 90.f, 0, 0); }   // shoulder spikes
+		if (Tier >= 6) { const FLinearColor Gold(2.2f, 1.5f, .2f); B.P(0, 7.4f, 0, 17.f, 3.f, 40.f, 3.f, Gold); B.P(0, 7.4f, 0, -13.f, 3.f, 40.f, 3.f, Gold); B.P(1, 10.f, 0, 8.f, 9.f, 9.f, 9.f, Gold); }   // Dragon Armor: gold trim
+	}
+
+	// The Dragon Heart: a glowing red jewel inside a golden crown of points.
+	void BuildHeart(AActor* O, USceneComponent* Root)
+	{
+		Q3Gun::FBuilder B{ O, Root, false };
+		const FLinearColor Ruby(3.f, .08f, .15f), Gold(2.f, 1.35f, .15f);
+		B.P(1, 0, -7.f, 6.f, 18.f, 18.f, 18.f, Ruby); B.P(1, 0, 7.f, 6.f, 18.f, 18.f, 18.f, Ruby);        // the two lobes
+		B.P(0, 0, 0, -2.f, 15.f, 18.f, 18.f, Ruby, 0, 0, 45.f);                                            // and the point below
+		B.P(0, 0, 0, -20.f, 30.f, 30.f, 5.f, Gold);                                                        // golden base
+		for (int32 i = 0; i < 6; i++) { const float A = i * PI / 3.f; B.P(4, 17.f * FMath::Cos(A), 17.f * FMath::Sin(A), -9.f, 18.f, 7.f, 7.f, Gold, 90.f); }
 	}
 
 	// An ammunition crate with the kinds of ammunition in it: brass bullets, red shotgun shells, a rocket and a blue energy cell.
@@ -134,12 +146,15 @@ void AQ3Pickup::Init(TCHAR C)
 	if (C == 'H') Col = FLinearColor(.9f, .1f, .1f);
 	else if (C == 'A') Col = FLinearColor(.9f, .75f, .1f);
 	else if (C == 'k') { Col = FLinearColor(1.f, .75f, .1f) * 2.f; S = .45f; }
-	else if (C >= 'a' && C <= 'f') { Col = Q3Armors::Get(C - 'a').Color; S = .5f; }
+	else if (C >= 'a' && C <= 'g') { Col = Q3Armors::Get(C - 'a').Color; S = .5f; }
 	else if (C >= '1' && C <= '9') { Col = Q3Weapons::Get(C - '0').Color; S = .5f; }
 	if (C >= '1' && C <= '9') { Q3Gun::Build(this, Mesh, C - '0'); Mesh->SetWorldScale3D(FVector(1.1f)); }      // a real-looking gun, spinning over the floor
 	else if (C == 'H') { BuildMedkit(this, Mesh); Mesh->SetWorldScale3D(FVector(1.f)); }                      // a medical box with the snake on it
 	else if (C == 'A') { BuildAmmoCrate(this, Mesh); Mesh->SetWorldScale3D(FVector(1.f)); }                   // an ammunition crate with the ammunition in view
-	else if (C >= 'a' && C <= 'f') { BuildVest(this, Mesh, C - 'a', Col); Mesh->SetWorldScale3D(FVector(1.f)); }   // a vest of body armor in its tier colour
+	else if (C >= 'a' && C <= 'g') { BuildVest(this, Mesh, C - 'a', Col); Mesh->SetWorldScale3D(FVector(C == 'g' ? 1.3f : 1.f)); }   // a vest of body armor in its tier colour
+	else if (C == 'M') { BuildMedkit(this, Mesh); Mesh->SetWorldScale3D(FVector(1.5f)); }                     // mega health: a big medical box
+	else if (C == 'N') { BuildAmmoCrate(this, Mesh); Mesh->SetWorldScale3D(FVector(1.4f)); }                  // ammunition cache: a big crate
+	else if (C == 'Q') { BuildHeart(this, Mesh); Mesh->SetWorldScale3D(FVector(1.2f)); }
 	else
 	{
 		Mesh->SetStaticMesh(Q3::CubeMesh());

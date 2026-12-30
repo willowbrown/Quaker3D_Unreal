@@ -1,4 +1,4 @@
-﻿#include "Q3Player.h"
+#include "Q3Player.h"
 #include "Q3Secret.h"
 #include "Q3GunModel.h"
 #include "Q3Human.h"
@@ -454,7 +454,7 @@ void AQ3Player::Explode(const FVector& At, int32 WI, AActor* Direct)
 bool AQ3Player::GiveItem(TCHAR C)
 {
 	const bool Ok = GiveItemInner(C);
-	if (Ok) { const int32 Snd = C == TEXT('H') ? Q3Sfx::PickHealth : C == TEXT('A') ? Q3Sfx::PickAmmo : (C >= TEXT('a') && C <= TEXT('f')) ? Q3Sfx::PickArmor : Q3Sfx::Pickup; if (IsLocallyControlled()) Q3Sfx::Play2D(GetWorld(), Snd, .7f); else ClientSfx(Snd, .7f); }
+	if (Ok) { const int32 Snd = C == TEXT('H') ? Q3Sfx::PickHealth : C == TEXT('A') ? Q3Sfx::PickAmmo : (C >= TEXT('a') && C <= TEXT('g')) ? Q3Sfx::PickArmor : Q3Sfx::Pickup; if (IsLocallyControlled()) Q3Sfx::Play2D(GetWorld(), Snd, .7f); else ClientSfx(Snd, .7f); }
 	return Ok;
 }
 
@@ -474,11 +474,26 @@ bool AQ3Player::GiveItemInner(TCHAR C)
 		for (int32 i = 0; i < 10; i++) if (bHas[i] && i != 7 && Ammo[i] < Q3Weapons::Get(i).MaxAmmo) { Ammo[i] = FMath::Min(Q3Weapons::Get(i).MaxAmmo, Ammo[i] + Q3Weapons::Get(i).BoxAmmo); Any = true; }
 		return Any;
 	}
-	if (C >= TEXT('a') && C <= TEXT('f'))
+	if (C == TEXT('Q'))                                                              // the Dragon Heart: more life until you die
+	{
+		MaxHealth = FMath::Max(MaxHealth, 150.f); Health = FMath::Max(Health, MaxHealth);
+		if (AQ3GameMode* GM = AQ3GameMode::Get(GetWorld())) GM->Say(TEXT("DRAGON HEART  -  maximum health 150"));
+		return true;
+	}
+	if (C == TEXT('M')) { if (Health >= 200.f) return false; Health = FMath::Min(200.f, Health + 100.f); return true; }        // mega health goes over the maximum
+	if (C == TEXT('N'))                                                              // ammunition cache: every gun you carry, filled
+	{
+		bool Any = false;
+		for (int32 i = 0; i < 10; i++) if (bHas[i] && i != 7 && Ammo[i] < Q3Weapons::Get(i).MaxAmmo) { Ammo[i] = Q3Weapons::Get(i).MaxAmmo; Any = true; }
+		return Any;
+	}
+	if (C >= TEXT('a') && C <= TEXT('g'))
 	{
 		const int32 T = C - TEXT('a');
 		if (Q3Armors::Get(T).Points <= Armor) return false;                       // a better armor is worn already
-		ArmorTier = T; Armor = (float)Q3Armors::Get(T).Points; return true;
+		ArmorTier = T; Armor = (float)Q3Armors::Get(T).Points;
+		if (C == TEXT('g')) if (AQ3GameMode* GM = AQ3GameMode::Get(GetWorld())) GM->Say(TEXT("DRAGON ARMOR"));
+		return true;
 	}
 	if (C >= TEXT('1') && C <= TEXT('9'))
 	{
