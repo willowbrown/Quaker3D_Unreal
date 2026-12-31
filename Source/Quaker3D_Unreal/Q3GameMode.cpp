@@ -997,6 +997,16 @@ void AQ3GameMode::LanTick()
 	}
 }
 
+void AQ3GameMode::NextLevel()
+{
+	const bool bFinished = GameKind == 0 && LevelIndex == Q3Levels::Count - 1;
+	const bool bHarder = bFinished && Difficulty < 3;
+	if (bHarder) { Difficulty++; SaveSettings(); }
+	LoadLevel((LevelIndex + 1) % Q3Levels::Count, false, GameKind);
+	if (bHarder) Say(FString::Printf(TEXT("ALL %d LEVELS CLEARED  -  now on %s"), Q3Levels::Count, Q3Levels::DifficultyName(Difficulty)));
+	else if (bFinished) Say(FString::Printf(TEXT("ALL %d LEVELS CLEARED ON REALLY HARD"), Q3Levels::Count));
+}
+
 void AQ3GameMode::SecretFound()
 {
 	++SecretsFound;

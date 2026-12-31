@@ -41,6 +41,7 @@ namespace Q3Levels
 	extern const TCHAR* const Names[Count];
 
 	inline bool IsBoss(int32 L) { return L % 4 == 3; }
+	inline const TCHAR* DifficultyName(int32 D) { return D == 0 ? TEXT("Easy") : D == 2 ? TEXT("Hard") : D == 3 ? TEXT("Really Hard") : TEXT("Medium"); }
 	inline float HpMul(int32 D) { return D == 0 ? 0.7f : D == 2 ? 1.4f : D == 3 ? 1.9f : 1.f; }
 	inline float SpeedMul(int32 D) { return D == 0 ? 0.8f : D == 2 ? 1.2f : D == 3 ? 1.3f : 1.f; }
 	inline float DamageMul(int32 D) { return D == 0 ? 0.6f : D == 2 ? 1.5f : D == 3 ? 2.2f : 1.f; }

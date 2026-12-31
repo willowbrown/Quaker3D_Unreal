@@ -8,6 +8,7 @@
 #include "Q3GameMode.h"
 #include "Q3Enemy.h"
 #include "Q3Team.h"
+#include "Q3Sfx.h"
 #include "EngineUtils.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
@@ -472,6 +473,45 @@ void AQ3Hud::DrawHUD()
 	}
 	if (FPlatformTime::Seconds() < GM->SaveMsgUntil) CentredText(GM->SaveMsg, H * .2f, FLinearColor(.6f, 1.f, .6f), Big, S);
 	if (P->bDead) CentredText(P->RespawnIn > 0.f ? FString::Printf(TEXT("YOU DIED  -  respawning in %d"), FMath::Max(1, FMath::CeilToInt(P->RespawnIn))) : FString(TEXT("YOU DIED  -  press R")), H * .4f, Red, Big, 1.5f * S);
+	else if (GM->bCleared() && GM->LevelIndex == Q3Levels::Count - 1 && GM->Difficulty >= 3)
+	{
+		// the whole game beaten on the hardest setting: fireworks, and the honours due
+		const double Now = FPlatformTime::Seconds();
+		DrawRect(FLinearColor(0.f, 0.f, .03f, .7f), 0.f, 0.f, W, H);
+		static int32 LastBang[9] = { -1, -1, -1, -1, -1, -1, -1, -1, -1 };
+		for (int32 R = 0; R < 9; R++)                                                  // nine rockets, each going up again and again
+		{
+			const double Period = 2.6 + .23 * R, T = Now + R * .71; const int32 Shot = (int32)(T / Period); const float A = (float)(T - Shot * Period);
+			FRandomStream Rs((Shot % 100000) * 31 + R * 7919);
+			const float Bx = W * Rs.FRandRange(.08f, .92f), By = H * Rs.FRandRange(.1f, .55f);
+			const FLinearColor C = FLinearColor::MakeFromHSV8((uint8)Rs.RandRange(0, 255), 210, 255);
+			if (A < .7f)                                                                // the climb, with a short tail
+			{
+				for (int32 i = 0; i < 6; i++) { const float Kt = FMath::Max(0.f, A / .7f - i * .03f), E = 1.f - (1.f - Kt) * (1.f - Kt); DrawRect(FLinearColor(1.f, .85f, .5f, 1.f - i / 6.f), Bx, H + (By - H) * E, 4.f * S, 4.f * S); }
+				continue;
+			}
+			if (LastBang[R] != Shot) { LastBang[R] = Shot; Q3Sfx::Play2D(GetWorld(), Q3Sfx::Explosion, .25f); }
+			const float Bt = A - .7f, Life = 1.6f; if (Bt > Life) continue;
+			const float Fade = 1.f - Bt / Life, Reach = (170.f + Rs.FRandRange(0.f, 110.f)) * S * (1.f - FMath::Exp(-3.f * Bt));
+			for (int32 i = 0; i < 70; i++)
+			{
+				const float Ang = i * 2.39996f, Far = Reach * (i % 3 == 0 ? .55f : 1.f) * Rs.FRandRange(.85f, 1.1f);
+				for (int32 Tail = 0; Tail < 3; Tail++)
+				{
+					const float F = Far * (1.f - Tail * .07f), Sz = (5.f - Tail) * S;
+					DrawRect(FLinearColor(C.R, C.G, C.B, Fade * (1.f - Tail * .3f)), Bx + FMath::Cos(Ang) * F, By + FMath::Sin(Ang) * F + 70.f * S * Bt * Bt, Sz, Sz);
+				}
+			}
+		}
+		const FLinearColor Shine = FMath::Lerp(Gold, FLinearColor::White, .5f + .5f * (float)FMath::Sin(FMath::Fmod(Now * 4.0, 2.0 * PI)));
+		CentredText(TEXT("CHAMPION OF QUAKER 3D"), H * .2f, Shine, Big, 1.8f * S);
+		CentredText(FString::Printf(TEXT("You conquered all %d levels on REALLY HARD"), Q3Levels::Count), H * .2f + 90.f * S, White, Big, S);
+		const TCHAR* Honours[4] = { TEXT("Slayer of the Final Boss"), TEXT("Master of the Dungeons"), TEXT("Unbroken on the hardest setting"), TEXT("A Legend of Quaker 3D") };
+		for (int32 i = 0; i < 4; i++) CentredText(FString::Printf(TEXT("*  %s  *"), Honours[i]), H * .2f + (160.f + 38.f * i) * S, Gold, Med, S);
+		const int32 Secs = FMath::RoundToInt(GM->LevelClock);
+		CentredText(FString::Printf(TEXT("Final level:  %d monsters,  secrets %d / %d,  time %d:%02d"), GM->TotalEnemies, GM->SecretsFound, GM->SecretsTotal, Secs / 60, Secs % 60), H * .2f + 326.f * S, FLinearColor(.85f, .85f, .85f), Med, S);
+		CentredText(TEXT("press N to play again from level 1"), H * .2f + 372.f * S, White, Med, S);
+	}
 	else if (GM->bCleared())
 	{
 		CentredText(TEXT("LEVEL CLEAR"), H * .26f, Gold, Big, 1.3f * S);
@@ -483,6 +523,7 @@ void AQ3Hud::DrawHUD()
 		CentredText(FString::Printf(TEXT("Secrets    %d / %d"), GM->SecretsFound, GM->SecretsTotal), H * .26f + 94.f * S, bAllSecrets && GM->SecretsTotal > 0 ? Gold : Dim, Med, S);
 		CentredText(FString::Printf(TEXT("Time   %d:%02d     (par %d:%02d)"), Secs / 60, Secs % 60, Par / 60, Par % 60), H * .26f + 126.f * S, Dim, Med, S);
 		CentredText(FString::Printf(TEXT("Rank  %s"), Rank), H * .26f + 168.f * S, Gold, Big, 1.2f * S);
-		CentredText(TEXT("press N for the next level"), H * .26f + 224.f * S, White, Med, S);
+		const bool bLast = GM->LevelIndex == Q3Levels::Count - 1;
+		CentredText(!bLast ? FString(TEXT("press N for the next level")) : FString::Printf(TEXT("ALL LEVELS CLEARED!  press N to start again on %s"), Q3Levels::DifficultyName(GM->Difficulty + 1)), H * .26f + 224.f * S, bLast ? Gold : White, Med, S);
 	}
 }

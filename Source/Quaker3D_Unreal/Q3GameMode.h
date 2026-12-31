@@ -76,7 +76,7 @@ public:
 	// ---- levels (server)
 	void LoadLevel(int32 Index, bool bResetPlayer, int32 Kind = 0);
 	void RestartLevel() { if (GameKind == 2) StartTeam(0); else LoadLevel(LevelIndex, true, GameKind); }
-	void NextLevel() { LoadLevel((LevelIndex + 1) % Q3Levels::Count, false, GameKind); }
+	void NextLevel();                                          // after the last level: back to the first, one difficulty harder
 	void SecretFound();
 	void Say(const FString& S);                 // a message in the middle of the screen (everybody in a network game)
 	void EnemyDied() { Alive = FMath::Max(0, Alive - 1); Kills++; }
